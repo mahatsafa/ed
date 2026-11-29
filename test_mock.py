@@ -187,6 +187,17 @@ with sync_playwright() as pw:
           and page.evaluate("() => window.seeAnswerKlik") == 0)
     page.close()
 
+    for kelas, harap in (("learning__tasksNav_task--current learning__tasksNav_task--done", 0),
+                         ("learning__tasksNav_task--current", 1)):
+        page = browser.new_page()
+        page.set_content('<div><span class="learning__tasksNav_task ' + kelas + '"></span></div>'
+                         '<ul><li id="CheckAnswer">Check</li></ul>')
+        ring = {"halaman": 0, "tak_terverifikasi": 0}
+        pelajaran.cek_jawaban(page, page.locator(".learning__tasksNav_task--done").count(), ring, 1500)
+        check(f"cek_jawaban: pager {kelas.split('--')[-1]} -> tak_terverifikasi {harap}",
+              ring["tak_terverifikasi"] == harap)
+        page.close()
+
     page = browser.new_page()
     page.goto(URL_ASLI + "?skenario=klasifikasi")
     ring, alasan = berurutan(page)

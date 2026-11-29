@@ -51,6 +51,7 @@ SEL = {
     "cek": "#CheckAnswer",
     "next": "a.tasksBtnext",
     "selesai": ".learning__tasksNav_task--done",
+    "selesai_kini": ".learning__tasksNav_task--current.learning__tasksNav_task--done",  # tugas halaman ini sudah tercatat
     "kartu_unit": ".home__unitIW",  # kartu unit di dashboard; teks "Completed!" kalau unit selesai
     "daftar_lesson_kartu": ".home__courseList",  # daftar lesson di kartu yang berbalik
     "lesson_kartu": "a.home__courseListItemLink:not(.home__courseListItemLink--locked)",
@@ -618,7 +619,11 @@ def klik_start(page, timeout=TIMEOUT_MS):
 def cek_jawaban(page, sebelum, ringkasan, timeout=TIMEOUT_MS):
     """Klik Check Answer lalu lihat apakah jumlah tugas selesai bertambah."""
     log = setup_logger()
+    sudah = page.locator(SEL["selesai_kini"]).count() > 0  # dari run lama: jumlah --done tak bisa bertambah
     click(page, page.locator(SEL["cek"]), "check_answer", timeout)
+    if sudah:
+        log.info("Tugas halaman ini sudah tercatat selesai sebelumnya")
+        return
     try:
         page.wait_for_function("([s, n]) => document.querySelectorAll(s).length > n",
                                arg=[SEL["selesai"], sebelum], timeout=min(timeout, 8000))
