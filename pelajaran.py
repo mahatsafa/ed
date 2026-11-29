@@ -58,6 +58,13 @@ SEL = {
 }
 # Step yang dikerjakan manual oleh pemilik akun (bernilai); bot tidak menyentuhnya.
 STEP_MANUAL = re.compile(r"\b(Test|Quiz|Exam)\b", re.I)
+# Step review tanpa progress bar (mis. "Let's review" di lesson Introduction): isinya tak dikenal, jadi manual.
+STEP_REVIEW = re.compile(r"\breview\b", re.I)
+
+
+def step_manual(step):
+    """True kalau step ini tidak boleh disentuh bot (Test/Quiz/Exam, atau review tanpa penanda status)."""
+    return bool(STEP_MANUAL.search(step["nama"])) or step["status"] == "manual"
 MAX_UNIT = 60  # batas unit yang dicoba per jalan
 TUNGGU_AREA_MS = 45_000  # halaman area belajar adalah muat-ulang penuh (learningArea.html), bisa lambat
 TUNGGU_DASHBOARD_MS = 30_000
@@ -853,7 +860,15 @@ def sedang_test(page):
     if not ada_area(page):
         return False
     nama = judul(page, "steps")
-    return not nama or bool(STEP_MANUAL.search(nama))
+    if not nama or STEP_MANUAL.search(nama):
+        return True
+    return bool(STEP_REVIEW.search(nama)) and page.evaluate(JS_STEP_TANPA_PENANDA)  # review tanpa progress bar = manual
+
+
+JS_STEP_TANPA_PENANDA = """() => {
+  const el = document.querySelector('#learning__dropDownListW_steps .learning__dropDownList_item--current');
+  return !!el && !el.querySelector('[class*="progressBar__progress--"]');
+}"""  # step yang sedang dibuka tanpa progress bar; daftar tak terbaca = False (perilaku lama)
 
 
 JS_DAFTAR = """(jenis) => [...document.querySelectorAll(
@@ -886,7 +901,7 @@ def baca_daftar(page, jenis, timeout=TIMEOUT_MS):
         pass  # kosong tetap ditolak di bawah, lengkap dengan screenshot
     hasil = page.evaluate(JS_DAFTAR, jenis)
     for h in hasil:
-        if jenis == "steps" and h["status"] is None and STEP_MANUAL.search(h["nama"]):
+        if jenis == "steps" and h["status"] is None and (STEP_MANUAL.search(h["nama"]) or STEP_REVIEW.search(h["nama"])):
             h["status"] = "manual"
     if not hasil or any(h["status"] is None for h in hasil):
         screenshot_on_fail(page, f"daftar_{jenis}_tak_terbaca")
@@ -977,7 +992,7 @@ def buka_kunci_lesson(page, timeout=TIMEOUT_MS):
         return True
     log.info("Daftar lesson terkunci (step Test aktif): pindah ke step non-Test untuk membukanya")
     for si, step in enumerate(baca_daftar(page, "steps", timeout)):  # batas atas = jumlah step
-        if STEP_MANUAL.search(step["nama"]):
+        if step_manual(step):
             continue
         pilih_item(page, "steps", si, timeout)
         try:
@@ -1001,7 +1016,7 @@ def cari_target(page, dilewati, timeout=TIMEOUT_MS, lewat_step=frozenset()):
             return None
         pilih_item(page, "lessons", li, timeout)
         for si, step in enumerate(baca_daftar(page, "steps")):  # batas atas = jumlah step
-            if (step["status"] != "done" and not STEP_MANUAL.search(step["nama"])
+            if (step["status"] != "done" and not step_manual(step)
                     and (lesson["nama"], step["nama"]) not in lewat_step):  # lewat_step: dilewati via Reminder
                 return lesson["nama"], si, step["nama"]
         dilewati.add(lesson["nama"])
@@ -1094,8 +1109,8 @@ def kembali_ke_dashboard(page, timeout=TIMEOUT_MS):
 def catat_rencana(page, unit, lesson, rencana, timeout=TIMEOUT_MS):
     """Uji kering: catat step yang akan dikerjakan dan yang dilewati (Test) di lesson yang sedang dibuka."""
     steps = baca_daftar(page, "steps", timeout)
-    akan = [s["nama"].strip() for s in steps if s["status"] != "done" and not STEP_MANUAL.search(s["nama"])]
-    lewat = [s["nama"].strip() for s in steps if STEP_MANUAL.search(s["nama"])]
+    akan = [s["nama"].strip() for s in steps if s["status"] != "done" and not step_manual(s)]
+    lewat = [s["nama"].strip() for s in steps if step_manual(s)]
     if any(r["unit"] == "(area saat ini)" and (r["lesson"], r["dikerjakan"], r["dilewati"]) == (lesson, akan, lewat)
            for r in rencana):  # mulai dari area: unit yang sama dibuka lagi lewat kartu dashboard
         return

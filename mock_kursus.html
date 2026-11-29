@@ -63,6 +63,7 @@ const lessons = [
   {nama: "2. Swimming", steps: [{nama: "1. Prepare", tugas: 1}, {nama: "2. Practice ", tugas: 1}, {nama: "3. Test", tugas: 1}]},
   {nama: "3. Review", steps: [{nama: "1. Practice ", tugas: 2}]},
 ];
+if (skenario === "reviewkosong") lessons[2].steps.push({nama: "2. Let's review", tugas: 1});  // step review tanpa progress bar
 if (skenario === "hanyatest") lessons.splice(0, lessons.length, {nama: "1. Sports", steps: [{nama: "1. Test", tugas: 1}]});
 const halaman = [];  // urutan datar: intro tiap step (t = -1), lalu tugas-tugasnya
 lessons.forEach((L, l) => L.steps.forEach((S, s) => {
@@ -123,7 +124,8 @@ function daftar(jenis) {
   kotak.innerHTML = item.map((i) =>
     `<div class="learning__dropDownList_item${i.cur ? " learning__dropDownList_item--current" : ""}">` +
     `<div class="learning__dropDownList_itemName"><div class="learning__dropDownList_itemNameText">${i.nama}</div></div>` +
-    (skenario === "statuskosong" || (skenario === "teststatuskosong" && jenis === "steps" && /Test/.test(i.nama)) ? "" :
+    (skenario === "statuskosong" || (skenario === "teststatuskosong" && jenis === "steps" && /Test/.test(i.nama)) ||
+     (skenario === "reviewkosong" && jenis === "steps" && /review/i.test(i.nama)) ? "" :
       `<div class="learning__dropDownList_itemProgress"><div class="progressBar__progress progressBar__progress--${i.st}"><span class="progressBar__tooltip">${i.st}</span></div></div>`) +
     `</div>`).join("");
   kotak.querySelectorAll(".learning__dropDownList_item").forEach((el, n) => el.addEventListener("click", () => {

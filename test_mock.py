@@ -504,6 +504,13 @@ with sync_playwright() as pw:
     page.close()
 
     page = browser.new_page()
+    page.goto(URL_KURSUS + "?skenario=reviewkosong")
+    ring = pelajaran.jalankan_pelajaran(page, timeout=4000)
+    check("kursus: step review tanpa penanda status -> dilewati sebagai manual, bot tidak berhenti, 7 tugas selesai",
+          page.evaluate("() => selesaiJumlah()") == 7 and ring["tak_terverifikasi"] == 0)
+    page.close()
+
+    page = browser.new_page()
     page.goto(URL_KURSUS + "?skenario=tanpajudul&mulai=area")
     page.wait_for_selector("#learning__dropDownListTitleW_lessons .learning__dropDownListTitle[title]")
     check("kursus: judul step tak terbaca -> anggap Test (gagal tertutup), tidak ada yang dikerjakan",
