@@ -239,10 +239,20 @@ ps -eo args | grep -E "[b]ot.py|[t]est_mock" | wc -l
 Harapan: tidak ada "ahead", commit teratas 2ca84c2 (atau HANDOFF-nya), 0 proses.
 Prompt pembuka: lihat bagian 8 di bawah.
 
+## 7f. Pembaruan 2026-11-29 (sesi lanjutan, sebelum run)
+- Temuan: halaman 91 dan 190 sama-sama Interact 1 (pilih karakter + Start). Rekaman halaman 91: klik a.chooseCaracterArrow
+  lalu a.button.continue; penanda selesai naik 0 -> 1.
+- 474a9b9: handler `kerjakan_interact` (klik panah + Start mik senyap; tidak tercatat dalam 180 dtk -> berhenti, manual).
+  4 uji baru. BELUM terbukti di situs asli: apakah mik senyap cukup agar tercatat.
+- Commit video: WARNING "Video dihentikan di 5 detik" bila tidak selesai sungguhan (log saja). 2 uji baru.
+- test_mock: 156 LULUS, 0 GAGAL (jalankan dengan ~/engdis-bot/.venv/bin/python; python3 sistem tak punya dotenv).
+- Urutan bagian 8 digeser (Interact + log video dikerjakan sebelum run) supaya satu run membuktikan semuanya.
+- Belum: run situs asli, urut kalimat 6 zona seret (halaman 74), nasib dikte, soal suara "tidak terbukti".
+
 ## 8. Prompt pembuka sesi baru (simpan)
-Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7d dan 7e.
-Jalankan bot dengan ./jalan.sh (login manual di Chromium, Enter). Langkah: (1) setelah saya jalankan, baca logs/jalan_real.txt dan
-buktikan perbaikan 5be0063, 33b5b66, 4b0e61b, ea419c8, 2ca84c2 satu per satu (OK vs TIDAK terbukti); (2) dikte tetap TIDAK terbukti ->
-ubah jadi manual; (3) lihat halaman 91 dan 190, lalu handler urut-kalimat 6 zona seret; (4) peringatan log video 5 detik.
-Aturan: Test manual, tanpa jalur API, tidak membaca See Answer atau kelas hasil, gagal tertutup = screenshot + log, keputusan besar: tanya,
-test_mock (SIGINT default) harus lulus penuh sebelum commit.
+Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7e dan 7f.
+Setelah saya menjalankan ./jalan.sh (login manual di Chromium, Enter), baca logs/jalan_real.txt dan buktikan satu per satu
+(OK vs TIDAK terbukti, dengan baris log): video 5 detik (5be0063 + WARNING), dropdown 33b5b66, checkbox 4b0e61b dan 2ca84c2,
+dikte ea419c8, Interact 474a9b9 (halaman 91/190). Dikte tetap TIDAK terbukti -> jadikan manual. Lalu handler urut-kalimat
+6 zona seret (halaman 74). Aturan: Test manual, tanpa jalur API, tidak membaca See Answer atau kelas hasil, gagal tertutup =
+screenshot + log, keputusan besar: tanya, test_mock (.venv/bin/python, satu saja) harus lulus penuh sebelum commit.
