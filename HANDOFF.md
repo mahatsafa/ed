@@ -203,3 +203,46 @@ Harapan: tidak ada "ahead", 0 proses. Chromium bot (port 9222) mungkin masih hid
 - Sengaja TANPA handler baru untuk 7 zona seret Lesson 2 dan Interact 1: halaman tak dikenal -> mode manual (bot merekam).
 - BELUM terbukti: jam audio normal di situs asli lewat jalur `--buka` baru; perilaku bot di Interact 1 dan peringatan Lesson 5.
 - Langkah berikut: tutup Chromium lama di 9222, jalankan `./jalan.sh`, login, Enter; baca logs/jalan_real.txt.
+
+## 7e. Tutup sesi 2026-11-29 (perbaikan dari review log jalan panjang)
+Bukti: run situs asli 2026-11-28 (196 halaman, logs/jalan_real.txt, kode LAMA): tugas tercatat 115, tidak terbukti 23.
+Per tipe: dikte (isian teks) 0 dari 10 tercatat; tipe lain hampir semua tercatat. Bot berhenti di halaman tak dikenal:
+53 dikte, 74 urut kalimat 6 zona seret, 91 (belum dilihat), 162 "Fill in the blanks"+dropdown, 174/176/177 checkbox, 190 (belum dilihat).
+Run berakhir 2026-11-29 10:15: Enter ditekan di halaman 190 tanpa aksi -> "Next tidak mengubah halaman" -> error
+"Daftar lessons kosong atau status progres tak terbaca" (screenshot + HTML daftar lessons di logs/).
+
+Commit sesi ini (semua di-push; test_mock 150 LULUS, 0 GAGAL, run bersih penuh):
+- 7f26059 mik senyap bawaan `--buka`; c37b3dc `jalan.sh`
+- 5be0063 video <video> cukup DETIK_VIDEO=5 detik (audio tetap sampai habis)
+- 33b5b66 dropdown berinstruksi "Fill in the blanks" tidak ditolak
+- 4b0e61b checkbox jenis A (`input.lessonMultipleCheck`, "select the sentences"): centang opsi pertama
+- ea419c8 dikte: putar tiap speaker sampai selesai sebelum mengisi (EKSPERIMEN)
+- 2ca84c2 checkbox jenis B (`input.layout__checkbox` di `.prMCQ__qaSet`) lewat `pilih_radio`; yang sudah tercentang tidak diklik lagi
+
+BELUM terbukti di situs asli (semua perbaikan di atas belum pernah dijalankan; run tadi memakai kode lama):
+- video 5 detik dihitung selesai oleh situs (catatan lama: progres hanya dihitung bila sampai habis)
+- klik label checkbox jenis A dan B berhasil dan tugas tercatat
+- dikte tercatat selesai setelah speaker diputar; kalau tetap "TIDAK terbukti", dugaan salah -> jadikan dikte manual
+- 5 Reminder "complete activities 2 and 3" (step dilewati) diduga akibat dikte; belum terbukti
+Belum dikerjakan: urut kalimat 6 zona seret (pola isi_seret bisa dipakai ulang), halaman 91 dan 190 (lihat screenshot
+*_jenis_soal_tidak_dikenal.png), Interact 1, soal suara "tidak terbukti tercatat" (7 kali di run), peringatan log video 5 detik.
+Dilarang/diputuskan: jalur API (ala repo BossNz, memalsukan progres/nilai Test) DITOLAK; Test manual; tidak membaca kunci/kelas hasil.
+Catatan: jangan jalankan dua test_mock sekaligus (port 9333/9444); `pgrep -f test_mock` mencocokkan shell pembungkus sendiri.
+
+Cek awal sesi baru:
+```bash
+cd ~/engdis-bot/.claude/worktrees/tahap-2-elemen
+git fetch -q && git status -sb | head -2
+git log --oneline -1
+ps -eo args | grep -E "[b]ot.py|[t]est_mock" | wc -l
+```
+Harapan: tidak ada "ahead", commit teratas 2ca84c2 (atau HANDOFF-nya), 0 proses.
+Prompt pembuka: lihat bagian 8 di bawah.
+
+## 8. Prompt pembuka sesi baru (simpan)
+Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7d dan 7e.
+Jalankan bot dengan ./jalan.sh (login manual di Chromium, Enter). Langkah: (1) setelah saya jalankan, baca logs/jalan_real.txt dan
+buktikan perbaikan 5be0063, 33b5b66, 4b0e61b, ea419c8, 2ca84c2 satu per satu (OK vs TIDAK terbukti); (2) dikte tetap TIDAK terbukti ->
+ubah jadi manual; (3) lihat halaman 91 dan 190, lalu handler urut-kalimat 6 zona seret; (4) peringatan log video 5 detik.
+Aturan: Test manual, tanpa jalur API, tidak membaca See Answer atau kelas hasil, gagal tertutup = screenshot + log, keputusan besar: tanya,
+test_mock (SIGINT default) harus lulus penuh sebelum commit.
