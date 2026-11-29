@@ -277,9 +277,10 @@ Catatan: tanpa terminal, bot berhenti di dikte dan tidak bisa lanjut sendiri. Ke
 Langkah berikut: Bima menjalankan ./jalan.sh di terminal sendiri, kerjakan dikte manual, Enter; baca log dari unit 9 lesson 4 step 5.
 
 ## 8. Prompt pembuka sesi baru (simpan)
-Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7e dan 7f.
-Setelah saya menjalankan ./jalan.sh (login manual di Chromium, Enter), baca logs/jalan_real.txt dan buktikan satu per satu
-(OK vs TIDAK terbukti, dengan baris log): video 5 detik (5be0063 + WARNING), dropdown 33b5b66, checkbox 4b0e61b dan 2ca84c2,
-dikte ea419c8, Interact 474a9b9 (halaman 91/190). Dikte tetap TIDAK terbukti -> jadikan manual. Lalu handler urut-kalimat
-6 zona seret (halaman 74). Aturan: Test manual, tanpa jalur API, tidak membaca See Answer atau kelas hasil, gagal tertutup =
-screenshot + log, keputusan besar: tanya, test_mock (.venv/bin/python, satu saja) harus lulus penuh sebelum commit.
+Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7g dan 7h.
+Sesi lalu: cek_jawaban tidak lagi memberi peringatan palsu untuk tugas yang sudah selesai (86beb2e), dikte jadi manual (04d469b),
+urutan kalimat menyeret kalimat pertama ke akhir (57a54ce, belum terbukti di situs asli). Saya akan menjalankan ./jalan.sh, mengerjakan
+dikte manual, lalu Enter. Setelah itu baca logs/jalan_real.txt dari unit 9 lesson 4 step 5 dan buktikan urutan kalimat (OK vs TIDAK
+terbukti, dengan baris log). Keputusan menunggu: lewati dikte otomatis atau tetap manual. Aturan: Test manual, tanpa jalur API,
+tidak membaca See Answer atau kelas hasil, gagal tertutup = screenshot + log, keputusan besar: tanya, test_mock (.venv/bin/python,
+satu saja, SIGINT default) harus lulus penuh sebelum commit.
