@@ -266,6 +266,16 @@ Temuan baru (dari pembacaan log, belum dikoreksi di kode):
 Langkah berikut: B (cek tugas sudah selesai bukan peringatan), C (dikte manual), D (urutan kalimat: seret sungguhan),
 lalu run ke-5. Setiap langkah satu commit, test_mock penuh lulus dulu.
 
+## 7h. Run ke-5 (2026-11-29 22:00, HEAD 57a54ce, mode --attach, logs/jalan_real.txt; run ke-4 dicadangkan di logs/jalan_real_run4.txt)
+Commit sesi ini: 86beb2e (cek_jawaban: tugas sudah --done bukan peringatan), 04d469b (dikte manual), 57a54ce (urutan kalimat: seret
+kalimat pertama ke zona terakhir). test_mock 166 LULUS, 0 GAGAL.
+Terbukti di situs asli (log): halaman 2 unit 7 lesson 1 (pencocokan) -> "Tugas halaman ini sudah tercatat selesai sebelumnya"
+(B bekerja, tanpa peringatan palsu); halaman 3 (dikte) -> bot berhenti "Dikte ... kerjakan manual" (C bekerja, tanpa loop Reminder).
+BELUM terbukti: urutan kalimat (D) karena run berhenti di dikte sebelum sampai unit 9; apakah Dragula situs menerima seret itu.
+Catatan: tanpa terminal, bot berhenti di dikte dan tidak bisa lanjut sendiri. Keputusan menunggu Bima: lewati dikte otomatis
+(Next, step tak done) atau Bima mengerjakan dikte manual lalu menekan Enter di terminal.
+Langkah berikut: Bima menjalankan ./jalan.sh di terminal sendiri, kerjakan dikte manual, Enter; baca log dari unit 9 lesson 4 step 5.
+
 ## 8. Prompt pembuka sesi baru (simpan)
 Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7e dan 7f.
 Setelah saya menjalankan ./jalan.sh (login manual di Chromium, Enter), baca logs/jalan_real.txt dan buktikan satu per satu
