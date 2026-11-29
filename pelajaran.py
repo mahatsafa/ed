@@ -194,6 +194,8 @@ def putar_video(page, timeout=TIMEOUT_MS):
     page.evaluate(JS_PASANG_AKHIR)
     periksa(page, "video_selesai", lambda: page.wait_for_function(
         f"() => window.__botSelesai === true || ({MEDIA_SELESAI})() || ({MEDIA_VIDEO_CUKUP})()", timeout=int((durasi + TAMBAHAN_TUNGGU_MEDIA) * 1000)))
+    if not page.evaluate(f"() => window.__botSelesai === true || ({MEDIA_SELESAI})()"):
+        setup_logger().warning("Video dihentikan di %d detik (durasi %.0f); progres video belum terbukti dihitung situs", DETIK_VIDEO, durasi)
     return True
 
 

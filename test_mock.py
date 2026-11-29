@@ -1,5 +1,6 @@
 """Uji otomatis di mock.html. Jalankan: python test_mock.py"""
 import json
+import logging
 import signal
 import subprocess
 import sys
@@ -738,10 +739,21 @@ with sync_playwright() as pw:
         ' if (window.main) return; window.main = true; window.t = 0.5;'
         ' setInterval(() => { window.t += 1; }, 250); });</script>'))
     mulai_t = time.time()
+    class _Tangkap(logging.Handler):
+        def __init__(self):
+            super().__init__(logging.WARNING)
+            self.pesan = []
+        def emit(self, rec):
+            self.pesan.append(rec.getMessage())
+    tangkap = _Tangkap()
+    setup_logger().addHandler(tangkap)
     hasil_cukup = pelajaran.putar_video(page, 4000)
+    setup_logger().removeHandler(tangkap)
     check("video: panjang -> cukup DETIK_VIDEO detik lalu lanjut (tidak menunggu habis)",
           hasil_cukup is True and page.evaluate("() => window.selesai") is False
           and page.evaluate("() => window.t") >= pelajaran.DETIK_VIDEO and time.time() - mulai_t < 20)
+    check("video: dihentikan di 5 detik -> WARNING 'progres video belum terbukti dihitung situs'",
+          any("belum terbukti dihitung situs" in m for m in tangkap.pesan))
     page.close()
     page = browser.new_page()  # situs asli (audio Lesson 3): saat selesai pemutar kembali ke 0, paused, ended false
     page.set_content(media_palsu("2") + video_palsu + (
@@ -749,8 +761,14 @@ with sync_playwright() as pw:
         ' if (window.main) return; window.main = true; window.t = 0.5;'
         ' setTimeout(() => { const v = document.querySelector("video"); window.main = false; window.t = 0; window.selesai = false;'
         ' v.dispatchEvent(new Event("ended")); }, 1200); });</script>'))
+    tangkap2 = _Tangkap()
+    setup_logger().addHandler(tangkap2)
+    hasil_ended = pelajaran.putar_video(page, 4000)
+    setup_logger().removeHandler(tangkap2)
     check("video: pemutar yang kembali ke 0 saat selesai tetap terdeteksi lewat event 'ended'",
-          pelajaran.putar_video(page, 4000) is True and page.evaluate("() => window.t") == 0)
+          hasil_ended is True and page.evaluate("() => window.t") == 0)
+    check("video: selesai sungguhan ('ended') -> tanpa WARNING video dihentikan",
+          not any("belum terbukti dihitung situs" in m for m in tangkap2.pesan))
     page.close()
     def audio_terpotong(t_akhir, jeda_ms=600):  # situs asli: tanpa 'ended'; dipotong sebelum akhir, sumber dimuat ulang
         return ('<script>document.querySelector(".learning__RAMRButton--play").addEventListener("click", () => {'
