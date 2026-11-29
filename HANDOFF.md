@@ -249,6 +249,23 @@ Prompt pembuka: lihat bagian 8 di bawah.
 - Urutan bagian 8 digeser (Interact + log video dikerjakan sebelum run) supaya satu run membuktikan semuanya.
 - Belum: run situs asli, urut kalimat 6 zona seret (halaman 74), nasib dikte, soal suara "tidak terbukti".
 
+## 7g. Hasil run situs asli 2026-11-29 (run ke-4, logs/jalan_real.txt) + temuan
+Terbukti (baris log):
+- Interact (halaman 20, 14:56:35): `OK: tugas tercatat selesai` ~0,7 dtk setelah Start dengan mik senyap (474a9b9).
+- Warning video 5 detik muncul berulang di run ke-3 (c4a056e).
+- Step "Let's review" tanpa progress bar tidak lagi menghentikan bot (91b1796); memori selesai 16 percobaan (4b3e96f);
+  putar_video melewati halaman Interact (95ecf80).
+- Handler urutan kalimat 370ff41: test_mock 163 LULUS, 0 GAGAL. BELUM terbukti di situs asli (uji CDP manual:
+  Check tanpa mengubah urutan = X, tidak tercatat).
+Temuan baru (dari pembacaan log, belum dikoreksi di kode):
+- Run ke-4: 2 OK, 16 "TIDAK terbukti". `cek_jawaban` hanya menunggu jumlah `.learning__tasksNav_task--done` bertambah;
+  tugas yang sudah `--done` dari run lama tidak bisa menambah -> peringatan palsu (rekaman HTML memuat 22x
+  `--current --done`). Reminder hanya menunjuk aktivitas 2 dan 3 (dikte), tidak pernah pencocokan/dropdown/isian kata.
+- Dikte (halaman "isian teks", lesson 6 Relationships dan 6 Work) tetap tidak tercatat -> loop Reminder lalu Continue.
+  Sesuai keputusan di bagian 8: dikte dijadikan manual.
+Langkah berikut: B (cek tugas sudah selesai bukan peringatan), C (dikte manual), D (urutan kalimat: seret sungguhan),
+lalu run ke-5. Setiap langkah satu commit, test_mock penuh lulus dulu.
+
 ## 8. Prompt pembuka sesi baru (simpan)
 Lanjutkan proyek ~/engdis-bot di worktree .claude/worktrees/tahap-2-elemen/ (jangan sentuh root). Baca HANDOFF.md bagian 7e dan 7f.
 Setelah saya menjalankan ./jalan.sh (login manual di Chromium, Enter), baca logs/jalan_real.txt dan buktikan satu per satu
