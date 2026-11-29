@@ -241,6 +241,51 @@ with sync_playwright() as pw:
           pelajaran.rekam_suara(page, ring, 3000) is True and page.evaluate("() => window.klik") == 0)
     page.close()
 
+    def html_interact(arah, catat, mulai=False):  # meniru situs asli Lesson 3 Interact 1 (halaman 91/190)
+        return ('<div class="learning__tasksNav_task"></div><div class="interactStage1Wrapper"><div class="speakingInteract">'
+                '<div class="generalIcon leftIcon left disable"><a class="chooseCaracterArrow"></a></div>'
+                '<div class="generalIcon rightIcon right"><a class="chooseCaracterArrow" id="panah" style="display:inline-block;width:20px;height:20px"></a></div>'
+                '<div class="speakingInteractPanelsWrapper"><div class="buttonWrapper continueWrapper' + ('' if arah else ' disable')
+                + '" id="sw"><a class="button continue" id="st">Start</a></div></div>'
+                '<div class="speakingInteractButtonWrapper"><div class="buttonWrapper startAgainWrapper left'
+                + ('' if mulai else ' disable') + '"><a class="button startAgain"><span>Restart</span></a></div></div></div></div>'
+                '<script>window.panah = 0; window.start = 0;'
+                'document.getElementById("panah").addEventListener("click", () => { window.panah++;'
+                + ('document.getElementById("sw").classList.remove("disable");' if arah else '') + '});'
+                'document.getElementById("st").addEventListener("click", () => { window.start++;'
+                + ('setTimeout(() => { const d = document.createElement("div"); d.className = "learning__tasksNav_task--done";'
+                   ' document.body.appendChild(d); }, 300);' if catat else '') + '});</script>')
+
+    page = browser.new_page()
+    page.set_content(html_interact(arah=True, catat=True))
+    check("interact: panah diklik sekali, Start sekali, tugas tercatat selesai -> dikerjakan",
+          pelajaran.kerjakan_interact(page, 3000) is True and page.evaluate("() => [window.panah, window.start]") == [1, 1]
+          and page.locator(".learning__tasksNav_task--done").count() == 1)
+    page.close()
+
+    page = browser.new_page()
+    page.set_content(html_interact(arah=False, catat=True))
+    check("interact: Start tetap nonaktif setelah panah -> berhenti, Start tidak diklik",
+          raises(lambda: pelajaran.kerjakan_interact(page, 1000), pelajaran.JenisSoalTidakDikenal)
+          and page.evaluate("() => [window.panah, window.start]") == [1, 0])
+    page.close()
+
+    page = browser.new_page()
+    page.set_content(html_interact(arah=True, catat=False))
+    asli_interact = pelajaran.MAX_INTERACT_MS
+    pelajaran.MAX_INTERACT_MS = 1500
+    check("interact: Start diklik tetapi tidak tercatat selesai -> gagal tertutup (berhenti), tidak diklik ulang",
+          raises(lambda: pelajaran.kerjakan_interact(page, 3000), pelajaran.JenisSoalTidakDikenal)
+          and page.evaluate("() => [window.panah, window.start]") == [1, 1])
+    pelajaran.MAX_INTERACT_MS = asli_interact
+    page.close()
+
+    page = browser.new_page()
+    page.set_content(html_interact(arah=True, catat=True, mulai=True))
+    check("interact: Restart sudah aktif (sudah dimulai) -> tidak diklik ulang",
+          pelajaran.kerjakan_interact(page, 3000) is True and page.evaluate("() => [window.panah, window.start]") == [0, 0])
+    page.close()
+
     page = browser.new_page()
     page.goto(URL_ASLI + "?skenario=teksbebas")
     check("pelajaran: isian teks (textarea, instruksi tanpa 'Type') -> berhenti, tidak melompat",

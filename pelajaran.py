@@ -41,6 +41,11 @@ SEL = {
     "start": ".speakingInteractButtonWrapper a.continue",
     "start_nonaktif": ".speakingInteractButtonWrapper .continueWrapper.disable",
     "start_ulang": ".speakingInteractButtonWrapper a.continue.retry",  # setelah merekam: tombol berubah "Try again"
+    "interact": ".interactStage1Wrapper .speakingInteract",  # Interact (dialog peran): pilih karakter lalu Start
+    "interact_panah": ".speakingInteract .generalIcon:not(.disable) a.chooseCaracterArrow",  # "Caracter" = ejaan situs
+    "interact_start": ".speakingInteractPanelsWrapper .continueWrapper a.continue",
+    "interact_start_nonaktif": ".speakingInteractPanelsWrapper .continueWrapper.disable",
+    "interact_mulai": ".speakingInteractButtonWrapper .startAgainWrapper:not(.disable)",  # Restart aktif = sudah dimulai
     "cek": "#CheckAnswer",
     "next": "a.tasksBtnext",
     "selesai": ".learning__tasksNav_task--done",
@@ -451,6 +456,7 @@ JS_SENTUH_MIK = """async () => {
 }"""
 TUNGGU_SESI_MS = 15_000  # tunggu Start aktif (sesi Speech Recognition terbentuk)
 MAX_REKAM_MS = 30_000  # situs merekam otomatis ±8 dtk lalu menampilkan "Try again"
+MAX_INTERACT_MS = 180_000  # batas tunggu Interact tercatat selesai setelah Start; lewat = berhenti (manual)
 
 
 def rekam_suara(page, ringkasan, timeout=TIMEOUT_MS):
@@ -489,6 +495,36 @@ def rekam_suara(page, ringkasan, timeout=TIMEOUT_MS):
         ringkasan["tak_terverifikasi"] += 1
         log.warning("Soal suara TIDAK terbukti tercatat selesai setelah merekam")
         screenshot_on_fail(page, "suara_tak_terverifikasi")
+    return True
+
+
+def kerjakan_interact(page, timeout=TIMEOUT_MS):
+    """Interact (dialog peran, situs asli Lesson 3 Interact 1): klik panah karakter pertama, tunggu Start aktif, klik Start
+    (mik senyap), lalu tunggu situs mencatat tugas selesai. Tidak tercatat = gagal tertutup: berhenti, Bima mengerjakan
+    manual (bot merekam). Belum terbukti di situs asli: apakah mik senyap cukup untuk tercatat."""
+    log = setup_logger()
+    if not page.locator(SEL["interact"]).count():
+        return False
+    if page.locator(SEL["interact_mulai"]).count():
+        log.info("Interact sudah dimulai (Restart aktif); tidak diklik ulang.")
+        return True
+    sebelum = page.locator(SEL["selesai"]).count()
+    panah = page.locator(SEL["interact_panah"])
+    periksa(page, "interact_panah_ada", lambda: expect(panah.first).to_be_visible(timeout=timeout))
+    click(page, panah.first, "interact_panah", timeout)
+    try:
+        expect(page.locator(SEL["interact_start_nonaktif"])).to_have_count(0, timeout=timeout)
+    except AssertionError:
+        screenshot_on_fail(page, "interact_start_nonaktif")
+        raise JenisSoalTidakDikenal("Interact: Start tetap nonaktif setelah memilih karakter.")
+    click(page, page.locator(SEL["interact_start"]), "interact_start", timeout)
+    try:
+        page.wait_for_function("([s, n]) => document.querySelectorAll(s).length > n",
+                               arg=[SEL["selesai"], sebelum], timeout=MAX_INTERACT_MS)
+    except PWTimeout:
+        screenshot_on_fail(page, "interact_tak_terverifikasi")
+        raise JenisSoalTidakDikenal("Interact tidak tercatat selesai; kerjakan manual.")
+    log.info("OK: tugas tercatat selesai")
     return True
 
 
@@ -559,7 +595,9 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
     if isi_klasifikasi(page, timeout):
         dikerjakan.append("klasifikasi")
         perlu_cek = True
-    if rekam_suara(page, ringkasan, timeout):
+    if kerjakan_interact(page, timeout):
+        dikerjakan.append("interact")
+    elif rekam_suara(page, ringkasan, timeout):
         dikerjakan.append("suara")
     elif klik_start(page, timeout):  # Start di soal suara sudah diklik oleh rekam_suara
         dikerjakan.append("start")
