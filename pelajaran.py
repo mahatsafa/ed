@@ -37,6 +37,7 @@ SEL = {
     "klas_kata": ".prCl__container--bank .dnditem",
     "gambar_kotak": ".prTextToPic__container--reg .dndZone",  # pasangkan kata ke gambar: satu kata per gambar
     "gambar_kata": ".prTextToPic__wordsBankWrapper .dnditem",
+    "urutan_zona": ".learning__main--prSeqTxt .dndZone",  # urutkan kalimat (prSeqTxt): tiap baris satu kalimat yang bisa diseret
     "memori_kartu": ".memoG__boardIW .memoG__card",  # permainan memori kata-gambar (matching-game-board)
     "webrtc": ".answersWrapper.webRtc",  # soal dengan pengenalan suara (butuh mikrofon)
     "start": ".speakingInteractButtonWrapper a.continue",
@@ -402,6 +403,12 @@ def isi_memori(page, timeout=TIMEOUT_MS):
     raise JenisSoalTidakDikenal(f"Memori belum selesai setelah {MAX_MEMORI} percobaan.")
 
 
+def kenali_urutan(page):
+    """Soal urutkan kalimat (prSeqTxt): urutan awal dibiarkan (tujuannya selesai, bukan benar; tanpa kunci).
+    True kalau halaman ini soal urutan, lalu kerjakan_halaman menekan Check Answer."""
+    return page.locator(SEL["urutan_zona"]).count() > 0
+
+
 def isi_klasifikasi(page, timeout=TIMEOUT_MS):
     """Soal klasifikasi (prCl): bagikan item di bank ke kolom secara bergiliran (jawaban salah tidak masalah,
     yang perlu: semua item ditempatkan dan soal dicek). Batas atas MAX_KLASIFIKASI item; bank tak habis = berhenti."""
@@ -429,7 +436,8 @@ JS_DND_ASING = """(sel) => [...document.querySelectorAll('.dndZone')].filter((z)
 def elemen_belum_didukung(page):
     """Nama elemen soal tanpa handler (isian teks, zona seret asing) kalau ada di halaman; kalau tidak, None.
     (Soal suara webRtc sudah punya handler: rekam_suara.)"""
-    asing = page.evaluate(JS_DND_ASING, [SEL["cloze_kotak"], SEL["cocok_kotak"], SEL["klas_zona"], SEL["gambar_kotak"]])
+    asing = page.evaluate(JS_DND_ASING, [SEL["cloze_kotak"], SEL["cocok_kotak"], SEL["klas_zona"], SEL["gambar_kotak"],
+                                 SEL["urutan_zona"]])
     if asing:
         return f"zona seret tanpa handler ({asing})"
     if page.evaluate(JS_ISIAN_TEKS):
@@ -627,7 +635,8 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
     teks = instruksi.first.inner_text().strip() if instruksi.count() else ""
     if (TIDAK_DIDUKUNG.match(teks) and not page.locator(f"{TEKS_BEBAS}:visible").count()
             and not page.locator(TULISAN["area"]).count() and not page.locator(SEL["webrtc"]).count()
-            and not page.locator(SEL["dropdown"]).count()):  # dropdown kustom sudah punya handler ("Fill in the blanks" + dropdown)  # instruksi (mis. "Type ...") yang belum bisa dikerjakan bot
+            and not page.locator(SEL["dropdown"]).count()
+            and not page.locator(SEL["urutan_zona"]).count()):  # urutan kalimat ("Put ...") sudah punya handler; dropdown kustom sudah punya handler ("Fill in the blanks" + dropdown)  # instruksi (mis. "Type ...") yang belum bisa dikerjakan bot
         screenshot_on_fail(page, "instruksi_belum_didukung")
         raise JenisSoalTidakDikenal(f"Instruksi soal belum didukung: {teks[:60]!r}")
     belum = elemen_belum_didukung(page)  # sebelum mengklik apa pun
@@ -663,6 +672,9 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
         perlu_cek = True
     if isi_klasifikasi(page, timeout):
         dikerjakan.append("klasifikasi")
+        perlu_cek = True
+    if kenali_urutan(page):
+        dikerjakan.append("urutan kalimat (urutan awal dibiarkan)")
         perlu_cek = True
     if isi_memori(page, timeout):
         dikerjakan.append("memori")  # situs mencatat selesai sendiri; tak ada Check Answer

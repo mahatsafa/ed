@@ -534,6 +534,23 @@ with sync_playwright() as pw:
           pelajaran.putar_video(page, 4000) is False and page.evaluate("() => window.klik") == 0)
     page.close()
     page = browser.new_page()
+    page.set_content('<div class="learning__headerIW">Put the sentences in the correct order to make a new dialogue.</div>'
+                     '<div class="learning__main--prSeqTxt"><div class="dndZone"><div class="dnditem">B?</div></div>'
+                     '<div class="dndZone"><div class="dnditem">A.</div></div></div>'
+                     '<button id="CheckAnswer">Check</button>'
+                     '<script>window.cek = 0; document.getElementById("CheckAnswer").addEventListener("click", () => { window.cek++; });</script>')
+    ring_urutan = {"halaman": 0, "tak_terverifikasi": 0}
+    pelajaran.kerjakan_halaman(page, ring_urutan, 1500)
+    check("urutan kalimat (prSeqTxt): instruksi 'Put ...' tidak ditolak, urutan dibiarkan, Check Answer diklik sekali",
+          page.evaluate("() => window.cek") == 1
+          and page.evaluate("() => [...document.querySelectorAll('.dnditem')].map(e => e.textContent).join('|')") == "B?|A.")
+    page.close()
+    page = browser.new_page()
+    page.set_content('<div class="learning__headerIW">Put the sentences in the correct order.</div><div class="dndZone"></div>')
+    check("urutan kalimat: tanpa wadah prSeqTxt, instruksi 'Put ...' tetap ditolak (gagal tertutup)",
+          raises(lambda: pelajaran.kerjakan_halaman(page, ring_urutan, 1500), pelajaran.JenisSoalTidakDikenal))
+    page.close()
+    page = browser.new_page()
     page.set_content("<p>bukan memori</p>")
     check("memori: halaman tanpa kartu memori -> False (tak disentuh)", pelajaran.isi_memori(page, 4000) is False)
     page.close()
