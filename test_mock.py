@@ -709,9 +709,9 @@ with sync_playwright() as pw:
           and page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value === 'a')"))
     page.set_content(dikte)
     ring = {"halaman": 0, "tak_terverifikasi": 0}
-    pelajaran.kerjakan_halaman(page, ring, 2000)
-    check("dikte: instruksi 'Type ...' tidak lagi membuat bot berhenti; terisi dan Check Answer diklik",
-          page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value === 'a')"))
+    check("dikte: kerjakan_halaman menolak (manual), textarea tidak disentuh, Check tidak diklik",
+          raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.JenisSoalTidakDikenal)
+          and page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value === '')"))
     page.set_content('<div class="learning__headerIW">Type the answer.</div><textarea></textarea>'
                      '<ul><li id="CheckAnswer">Check</li></ul><a class="tasksBtnext" href="#">Next</a>')
     check("dikte: textarea lain (bukan prOpenEnded) tetap membuat bot berhenti",

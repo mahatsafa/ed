@@ -644,6 +644,9 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
             and not page.locator(SEL["urutan_zona"]).count()):  # urutan kalimat ("Put ...") sudah punya handler; dropdown kustom sudah punya handler ("Fill in the blanks" + dropdown)  # instruksi (mis. "Type ...") yang belum bisa dikerjakan bot
         screenshot_on_fail(page, "instruksi_belum_didukung")
         raise JenisSoalTidakDikenal(f"Instruksi soal belum didukung: {teks[:60]!r}")
+    if page.locator(f"{TEKS_BEBAS}:visible").count():  # dikte: 0 dari 10 tercatat (run 2026-11-28 dan ke-4), jadi manual
+        screenshot_on_fail(page, "dikte_manual")
+        raise JenisSoalTidakDikenal("Dikte (prOpenEnded) tidak tercatat selesai oleh situs bila diisi bot; kerjakan manual.")
     belum = elemen_belum_didukung(page)  # sebelum mengklik apa pun
     if belum:
         screenshot_on_fail(page, "elemen_belum_didukung")
@@ -660,9 +663,6 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
         perlu_cek = True
     if isi_dropdown(page, timeout):
         dikerjakan.append("dropdown")
-        perlu_cek = True
-    if isi_teks_bebas(page, timeout):
-        dikerjakan.append("isian teks")
         perlu_cek = True
     if isi_tulisan(page, timeout):
         dikerjakan.append("tulisan")  # Done tidak butuh Check Answer
