@@ -528,6 +528,12 @@ with sync_playwright() as pw:
           and page.evaluate("() => window.klik") <= 72)
     page.close()
     page = browser.new_page()
+    page.set_content('<div class="interactStage1Wrapper"><div class="speakingInteract"><video></video></div></div>'
+                     '<script>window.klik = 0; document.querySelector("video").addEventListener("click", () => { window.klik++; });</script>')
+    check("video: halaman Interact (ada <video> karakter) -> putar_video tidak menyentuh video",
+          pelajaran.putar_video(page, 4000) is False and page.evaluate("() => window.klik") == 0)
+    page.close()
+    page = browser.new_page()
     page.set_content("<p>bukan memori</p>")
     check("memori: halaman tanpa kartu memori -> False (tak disentuh)", pelajaran.isi_memori(page, 4000) is False)
     page.close()

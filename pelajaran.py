@@ -166,6 +166,8 @@ def di_layar(locator):
 
 
 def putar_video(page, timeout=TIMEOUT_MS):
+    if page.locator(SEL["interact"]).count():  # Interact punya <video> karakter; itu urusan kerjakan_interact (Start)
+        return False
     overlay = page.locator(SEL["video_overlay"])
     kustom = page.locator(SEL["video_kustom"])
     video = page.locator(SEL["video"]).first
