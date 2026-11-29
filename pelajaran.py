@@ -404,10 +404,22 @@ def isi_memori(page, timeout=TIMEOUT_MS):
     raise JenisSoalTidakDikenal(f"Memori belum selesai setelah {MAX_MEMORI} percobaan.")
 
 
-def kenali_urutan(page):
-    """Soal urutkan kalimat (prSeqTxt): urutan awal dibiarkan (tujuannya selesai, bukan benar; tanpa kunci).
-    True kalau halaman ini soal urutan, lalu kerjakan_halaman menekan Check Answer."""
-    return page.locator(SEL["urutan_zona"]).count() > 0
+def kerjakan_urutan(page, timeout=TIMEOUT_MS):
+    """Soal urutkan kalimat (prSeqTxt): seret kalimat pertama ke zona terakhir (urutan berubah; benar/salah tak
+    dibaca dan tak dikunci). Uji CDP 2026-11-29: Check tanpa mengubah urutan = X dan tidak tercatat selesai.
+    Gagal tertutup: urutan teks tak berubah setelah seret -> berhenti. False kalau bukan soal urutan."""
+    zona = page.locator(SEL["urutan_zona"])
+    n = zona.count()
+    if not n:
+        return False
+    if n == 1:
+        return True  # satu kalimat: tak ada yang bisa diurutkan ulang
+    sebelum = zona.all_inner_texts()
+    seret(page, zona.first.locator(".dnditem"), zona.nth(n - 1), "urutan_kalimat_pertama_ke_akhir", timeout)
+    if zona.all_inner_texts() == sebelum:
+        screenshot_on_fail(page, "urutan_tak_berubah")
+        raise JenisSoalTidakDikenal("Urutan kalimat tidak berubah setelah diseret; kerjakan manual.")
+    return True
 
 
 def isi_klasifikasi(page, timeout=TIMEOUT_MS):
@@ -678,8 +690,8 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
     if isi_klasifikasi(page, timeout):
         dikerjakan.append("klasifikasi")
         perlu_cek = True
-    if kenali_urutan(page):
-        dikerjakan.append("urutan kalimat (urutan awal dibiarkan)")
+    if kerjakan_urutan(page, timeout):
+        dikerjakan.append("urutan kalimat (kalimat pertama diseret ke akhir)")
         perlu_cek = True
     if isi_memori(page, timeout):
         dikerjakan.append("memori")  # situs mencatat selesai sendiri; tak ada Check Answer

@@ -54,6 +54,12 @@ def raises(fn, *exc):
     return False
 
 
+SWAP = '''document.addEventListener("mousedown", (e) => { window.src = e.target.closest(".dnditem"); });
+document.addEventListener("mouseup", (e) => { const z = e.target.closest(".dndZone"), s = window.src; window.src = null;
+  if (!s || !z || z === s.closest(".dndZone")) return; const asal = s.closest(".dndZone"), o = z.querySelector(".dnditem");
+  asal.appendChild(o); z.appendChild(s); });'''
+
+
 def berurutan(page, maks=10):
     """Jalankan pengulang halaman; kembalikan (ringkasan, alasan berhenti)."""
     ring = {"halaman": 0, "tak_terverifikasi": 0}
@@ -549,12 +555,23 @@ with sync_playwright() as pw:
                      '<div class="learning__main--prSeqTxt"><div class="dndZone"><div class="dnditem">B?</div></div>'
                      '<div class="dndZone"><div class="dnditem">A.</div></div></div>'
                      '<button id="CheckAnswer">Check</button>'
-                     '<script>window.cek = 0; document.getElementById("CheckAnswer").addEventListener("click", () => { window.cek++; });</script>')
+                     '<script>window.cek = 0; document.getElementById("CheckAnswer").addEventListener("click", () => { window.cek++; });'
+                     + SWAP + '</script>')
     ring_urutan = {"halaman": 0, "tak_terverifikasi": 0}
     pelajaran.kerjakan_halaman(page, ring_urutan, 1500)
-    check("urutan kalimat (prSeqTxt): instruksi 'Put ...' tidak ditolak, urutan dibiarkan, Check Answer diklik sekali",
+    check("urutan kalimat (prSeqTxt): kalimat pertama diseret ke akhir (urutan berubah), Check Answer diklik sekali",
           page.evaluate("() => window.cek") == 1
-          and page.evaluate("() => [...document.querySelectorAll('.dnditem')].map(e => e.textContent).join('|')") == "B?|A.")
+          and page.evaluate("() => [...document.querySelectorAll('.dnditem')].map(e => e.textContent).join('|')") == "A.|B?")
+    page.close()
+    page = browser.new_page()  # seret tak berpengaruh (tanpa skrip tukar) -> gagal tertutup, Check tidak diklik
+    page.set_content('<div class="learning__headerIW">Put the sentences in the correct order.</div>'
+                     '<div class="learning__main--prSeqTxt"><div class="dndZone"><div class="dnditem">B?</div></div>'
+                     '<div class="dndZone"><div class="dnditem">A.</div></div></div>'
+                     '<button id="CheckAnswer">Check</button>'
+                     '<script>window.cek = 0; document.getElementById("CheckAnswer").addEventListener("click", () => { window.cek++; });</script>')
+    check("urutan kalimat: urutan tak berubah setelah seret -> berhenti, Check tidak diklik",
+          raises(lambda: pelajaran.kerjakan_halaman(page, ring_urutan, 1500), pelajaran.JenisSoalTidakDikenal)
+          and page.evaluate("() => window.cek") == 0)
     page.close()
     page = browser.new_page()
     page.set_content('<div class="learning__headerIW">Put the sentences in the correct order.</div><div class="dndZone"></div>')
