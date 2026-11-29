@@ -37,6 +37,7 @@ SEL = {
     "klas_kata": ".prCl__container--bank .dnditem",
     "gambar_kotak": ".prTextToPic__container--reg .dndZone",  # pasangkan kata ke gambar: satu kata per gambar
     "gambar_kata": ".prTextToPic__wordsBankWrapper .dnditem",
+    "memori_kartu": ".memoG__boardIW .memoG__card",  # permainan memori kata-gambar (matching-game-board)
     "webrtc": ".answersWrapper.webRtc",  # soal dengan pengenalan suara (butuh mikrofon)
     "start": ".speakingInteractButtonWrapper a.continue",
     "start_nonaktif": ".speakingInteractButtonWrapper .continueWrapper.disable",
@@ -342,6 +343,63 @@ def isi_seret(page, sel_kotak, sel_kata, nama, timeout=TIMEOUT_MS):
     return True
 
 
+MAX_MEMORI = 40  # batas atas percobaan pasangan (6 kata x 6 gambar = 36 pasangan terburuk)
+JS_MEMORI = """() => [...document.querySelectorAll('.memoG__boardIW .memoG__card')].map((c) => {
+  const iw = c.querySelector('.memoG__cardIW');
+  return {id: c.id, tipe: iw.classList.contains('memoG__card--word') ? 'word' :
+          iw.classList.contains('memoG__card--image') ? 'image' : '?',
+          kosong: iw.classList.contains('memoG__cardIW--empty')};
+})"""
+JS_MEMORI_TENANG = """(ids) => ids.every((i) => {
+  const iw = document.querySelector(`.memoG__boardIW #${i} .memoG__cardIW`);
+  return iw.classList.contains('memoG__cardIW--empty') || !iw.classList.contains('memoG__cardIW--open');
+})"""  # kedua kartu sudah hilang (cocok) atau menutup lagi (tak cocok)
+
+
+def isi_memori(page, timeout=TIMEOUT_MS):
+    """Permainan memori kata-gambar: balik satu kartu kata + satu kartu gambar; yang cocok hilang dari papan.
+    Dimainkan jujur (tanpa kunci): coba pasangan yang belum pernah gagal. Batas MAX_MEMORI percobaan."""
+    log = setup_logger()
+    if not page.locator(SEL["memori_kartu"]).count():
+        return False
+    gagal = set()
+    for n in range(MAX_MEMORI):
+        aktif = [k for k in page.evaluate(JS_MEMORI) if not k["kosong"]]
+        if not aktif:
+            return True
+        kata = [k["id"] for k in aktif if k["tipe"] == "word"]
+        gambar = [k["id"] for k in aktif if k["tipe"] == "image"]
+        if len(kata) + len(gambar) != len(aktif):
+            screenshot_on_fail(page, "memori_tipe_kartu")
+            raise JenisSoalTidakDikenal("Kartu memori bertipe tak dikenal (bukan kata/gambar).")
+        pilihan = next(((a, b) for a in kata for b in gambar if (a, b) not in gagal), None)
+        if pilihan is None:
+            screenshot_on_fail(page, "memori_tak_ada_pasangan")
+            raise JenisSoalTidakDikenal("Memori: semua pasangan kata-gambar sudah dicoba dan tak ada yang cocok.")
+        for kid in pilihan:
+            click(page, page.locator(f".memoG__boardIW #{kid}"), f"memori_kartu_{kid}", timeout)
+            try:
+                page.wait_for_function(
+                    f"() => {{ const c = document.querySelector('.memoG__boardIW #{kid} .memoG__cardIW');"
+                    " return c.classList.contains('memoG__cardIW--open') || c.classList.contains('memoG__cardIW--empty'); }",
+                    timeout=min(timeout, 6000))
+            except PWTimeout:
+                screenshot_on_fail(page, "memori_kartu_tak_terbuka")
+                raise RuntimeError(f"Kartu memori {kid} tidak terbuka setelah diklik.")
+        try:
+            page.wait_for_function(JS_MEMORI_TENANG, arg=list(pilihan), timeout=min(timeout, 8000))
+        except PWTimeout:
+            screenshot_on_fail(page, "memori_tak_tenang")
+            raise RuntimeError("Kartu memori tidak menutup/hilang setelah dua kartu dibuka.")
+        sisa = [k for k in page.evaluate(JS_MEMORI) if not k["kosong"]]
+        if len(sisa) == len(aktif):
+            gagal.add(pilihan)
+        log.info("Memori percobaan %d: %s -> %s", n + 1, " + ".join(pilihan),
+                 "cocok" if len(sisa) < len(aktif) else "tidak cocok")
+    screenshot_on_fail(page, "memori_batas_percobaan")
+    raise JenisSoalTidakDikenal(f"Memori belum selesai setelah {MAX_MEMORI} percobaan.")
+
+
 def isi_klasifikasi(page, timeout=TIMEOUT_MS):
     """Soal klasifikasi (prCl): bagikan item di bank ke kolom secara bergiliran (jawaban salah tidak masalah,
     yang perlu: semua item ditempatkan dan soal dicek). Batas atas MAX_KLASIFIKASI item; bank tak habis = berhenti."""
@@ -604,6 +662,8 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
     if isi_klasifikasi(page, timeout):
         dikerjakan.append("klasifikasi")
         perlu_cek = True
+    if isi_memori(page, timeout):
+        dikerjakan.append("memori")  # situs mencatat selesai sendiri; tak ada Check Answer
     if kerjakan_interact(page, timeout):
         dikerjakan.append("interact")
     elif rekam_suara(page, ringkasan, timeout):

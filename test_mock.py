@@ -23,6 +23,23 @@ PORT_CDP = 9333  # port uji untuk mode attach
 failures = []
 
 
+def memori_palsu(pasangan_cocok):
+    kartu = "".join(
+        f'<div class="memoG__card" id="card{n}"><div class="memoG__cardIW memoG__card--{"word" if n % 2 else "image"}"></div></div>'
+        for n in (3, 8, 1, 6, 2, 5, 4, 7))  # acak; pasangan benar = (1,2) (3,4) (5,6) (7,8)
+    return ('<style>.memoG__card, .memoG__cardIW {width: 60px; height: 30px; display: block}</style>'
+            '<div class="memoG__boardIW">' + kartu + '</div><script>'
+            'window.klik = 0; let buka = [];'
+            'document.querySelectorAll(".memoG__card").forEach((c) => c.addEventListener("click", () => {'
+            ' const iw = c.querySelector(".memoG__cardIW"); window.klik++;'
+            ' if (buka.length >= 2 || iw.classList.contains("memoG__cardIW--open")) return;'
+            ' iw.classList.add("memoG__cardIW--open"); buka.push(c);'
+            ' if (buka.length === 2) setTimeout(() => {'
+            '  const [a, b] = buka.map((x) => +x.id.slice(4));'
+            f'  const cocok = {pasangan_cocok} && Math.ceil(a / 2) === Math.ceil(b / 2);'
+            '  buka.forEach((x) => { const w = x.querySelector(".memoG__cardIW"); w.classList.remove("memoG__cardIW--open");'
+            '   if (cocok) w.classList.add("memoG__cardIW--empty"); }); buka = []; }, 200); }));</script>')
+
 def check(name, ok):
     print(("LULUS  " if ok else "GAGAL  ") + name)
     if not ok:
@@ -501,6 +518,24 @@ with sync_playwright() as pw:
     check("kursus: step Test tanpa penanda status -> tetap jalan, 7 tugas selesai, Test tak diklik",
           page.evaluate("() => selesaiJumlah()") == 7 and page.evaluate("() => testDikerjakan") == 0
           and page.evaluate("() => seeAnswerKlik") == 0 and ring["tak_terverifikasi"] == 0)
+    page.close()
+
+    page = browser.new_page()
+    page.set_content(memori_palsu("true"))
+    hasil_memori = pelajaran.isi_memori(page, 4000)
+    check("memori: papan 4 pasang diselesaikan tanpa kunci (semua kartu hilang, klik <= 2x36)",
+          hasil_memori is True and page.locator(".memoG__cardIW--empty").count() == 8
+          and page.evaluate("() => window.klik") <= 72)
+    page.close()
+    page = browser.new_page()
+    page.set_content("<p>bukan memori</p>")
+    check("memori: halaman tanpa kartu memori -> False (tak disentuh)", pelajaran.isi_memori(page, 4000) is False)
+    page.close()
+    page = browser.new_page()
+    page.set_content(memori_palsu("false"))
+    check("memori: tak ada pasangan yang pernah cocok -> berhenti (gagal tertutup), bukan berputar selamanya",
+          raises(lambda: pelajaran.isi_memori(page, 4000), pelajaran.JenisSoalTidakDikenal)
+          and page.evaluate("() => window.klik") <= 32)
     page.close()
 
     page = browser.new_page()
