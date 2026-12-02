@@ -727,8 +727,15 @@ with sync_playwright() as pw:
     page.set_content(dikte)
     ring = {"halaman": 0, "tak_terverifikasi": 0}
     check("dikte: kerjakan_halaman menolak (manual), textarea tidak disentuh, Check tidak diklik",
-          raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.JenisSoalTidakDikenal)
+          raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.LewatiManual)
           and page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value === '')"))
+    berkas = LOG_DIR / "lewati_manual.txt"
+    sebelum = berkas.read_text(encoding="utf-8") if berkas.exists() else ""
+    pelajaran.catat_lewati("uji / dikte", "uji unik %s" % id(page))
+    check("dikte: catat_lewati menulis satu baris ke lewati_manual.txt, panggilan kedua tidak menggandakan",
+          (pelajaran.catat_lewati("uji / dikte", "uji unik %s" % id(page)) or True)
+          and berkas.read_text(encoding="utf-8").count("uji unik %s" % id(page)) == 1
+          and berkas.read_text(encoding="utf-8").startswith(sebelum))
     page.set_content('<div class="learning__headerIW">Type the answer.</div><textarea></textarea>'
                      '<ul><li id="CheckAnswer">Check</li></ul><a class="tasksBtnext" href="#">Next</a>')
     check("dikte: textarea lain (bukan prOpenEnded) tetap membuat bot berhenti",

@@ -133,6 +133,31 @@ class JenisSoalTidakDikenal(RuntimeError):
     """Halaman soal tidak punya elemen yang dikenal bot."""
 
 
+class LewatiManual(JenisSoalTidakDikenal):
+    """Halaman yang memang dikerjakan manual (mis. dikte): bot mencatatnya lalu lanjut Next, tidak berhenti."""
+
+
+BATAS_LEWATI_BYTE = 1_000_000  # batas atas logs/lewati_manual.txt; penuh = tidak menulis lagi (peringatan saja)
+_sudah_dicatat = set()
+
+
+def catat_lewati(konteks, alasan):
+    """Catat satu halaman/step yang dilewati untuk dikerjakan manual: log + logs/lewati_manual.txt (tanpa duplikat)."""
+    log = setup_logger()
+    baris = f"{datetime.now():%F %T} | {konteks} | {alasan}".replace("\n", " ")[:200]
+    log.warning("LEWATI MANUAL: %s | %s", konteks, alasan)
+    if baris[20:] in _sudah_dicatat:
+        return
+    _sudah_dicatat.add(baris[20:])
+    LOG_DIR.mkdir(exist_ok=True)
+    berkas = LOG_DIR / "lewati_manual.txt"
+    if berkas.exists() and berkas.stat().st_size > BATAS_LEWATI_BYTE:
+        log.warning("lewati_manual.txt melewati batas ukuran; baris tidak ditulis.")
+        return
+    with berkas.open("a", encoding="utf-8") as f:
+        f.write(baris + "\n")
+
+
 def tutup_modal(page, timeout=TIMEOUT_MS):
     """Tutup modal (mis. Video Tutorials dari menu Help) kalau terbuka: Escape, lalu tombol tutup."""
     modal = page.locator(SEL["modal"])
@@ -658,7 +683,7 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
         raise JenisSoalTidakDikenal(f"Instruksi soal belum didukung: {teks[:60]!r}")
     if page.locator(f"{TEKS_BEBAS}:visible").count():  # dikte: 0 dari 10 tercatat (run 2026-11-28 dan ke-4), jadi manual
         screenshot_on_fail(page, "dikte_manual")
-        raise JenisSoalTidakDikenal("Dikte (prOpenEnded) tidak tercatat selesai oleh situs bila diisi bot; kerjakan manual.")
+        raise LewatiManual("Dikte (prOpenEnded) tidak tercatat selesai oleh situs bila diisi bot; kerjakan manual.")
     belum = elemen_belum_didukung(page)  # sebelum mengklik apa pun
     if belum:
         screenshot_on_fail(page, "elemen_belum_didukung")
@@ -911,6 +936,9 @@ def kerjakan_berurutan(page, ringkasan, maks, timeout=TIMEOUT_MS, tanya=None):
         else:
             try:
                 kerjakan_halaman(page, ringkasan, timeout)
+            except LewatiManual as err:
+                catat_lewati(f"{judul(page, 'lessons')} / {judul(page, 'steps')} / halaman {ringkasan['halaman']}", str(err))
+                ringkasan["lewati_manual"] = ringkasan.get("lewati_manual", 0) + 1
             except JenisSoalTidakDikenal as err:
                 if tanya is None:
                     raise
@@ -994,6 +1022,8 @@ def baca_daftar(page, jenis, timeout=TIMEOUT_MS):
     for h in hasil:
         if jenis == "steps" and h["status"] is None and (STEP_MANUAL.search(h["nama"]) or STEP_REVIEW.search(h["nama"])):
             h["status"] = "manual"
+            if STEP_REVIEW.search(h["nama"]) and not STEP_MANUAL.search(h["nama"]):
+                catat_lewati(f"{judul(page, 'lessons')} / {h['nama']}", "step review tanpa progress bar")
     if not hasil or any(h["status"] is None for h in hasil):
         screenshot_on_fail(page, f"daftar_{jenis}_tak_terbaca")
         simpan_html_daftar(page, jenis)
