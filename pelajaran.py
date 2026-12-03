@@ -626,20 +626,24 @@ def kerjakan_interact(page, timeout=TIMEOUT_MS):
         return True
     sebelum = page.locator(SEL["selesai"]).count()
     panah = page.locator(SEL["interact_panah"])
-    periksa(page, "interact_panah_ada", lambda: expect(panah.first).to_be_visible(timeout=timeout))
+    try:
+        expect(panah.first).to_be_visible(timeout=min(timeout, 8000))
+    except AssertionError:  # panah belum pernah terbukti muncul di situs asli: lewati, jangan berhenti (keputusan pemilik akun)
+        screenshot_on_fail(page, "interact_panah_tak_terlihat")
+        raise LewatiManual("Interact: panah karakter tidak terlihat; kerjakan manual.")
     click(page, panah.first, "interact_panah", timeout)
     try:
         expect(page.locator(SEL["interact_start_nonaktif"])).to_have_count(0, timeout=timeout)
     except AssertionError:
         screenshot_on_fail(page, "interact_start_nonaktif")
-        raise JenisSoalTidakDikenal("Interact: Start tetap nonaktif setelah memilih karakter.")
+        raise LewatiManual("Interact: Start tetap nonaktif setelah memilih karakter; kerjakan manual.")
     click(page, page.locator(SEL["interact_start"]), "interact_start", timeout)
     try:
         page.wait_for_function("([s, n]) => document.querySelectorAll(s).length > n",
                                arg=[SEL["selesai"], sebelum], timeout=MAX_INTERACT_MS)
     except PWTimeout:
         screenshot_on_fail(page, "interact_tak_terverifikasi")
-        raise JenisSoalTidakDikenal("Interact tidak tercatat selesai; kerjakan manual.")
+        raise LewatiManual("Interact tidak tercatat selesai; kerjakan manual.")
     log.info("OK: tugas tercatat selesai")
     return True
 

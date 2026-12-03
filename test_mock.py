@@ -756,6 +756,9 @@ with sync_playwright() as pw:
                          "https://ed.engdis.com/" + "a" * 300) if raises(lambda u=u: url_sekolah(u), ValueError)]
     check("--url: hanya https://ed.engdis.com/... diterima; http, host lain, user:password, port, spasi, terlalu panjang ditolak",
           ok_url and len(tolak) == 8)
+    page.set_content('<div class="interactStage1Wrapper"><div class="speakingInteract"></div></div>')
+    check("interact: panah karakter tak terlihat -> dilewati sebagai manual (LewatiManual), tidak berhenti dengan error mentah",
+          raises(lambda: pelajaran.kerjakan_interact(page, 1500), pelajaran.LewatiManual))
     batas_lama = pelajaran.MAX_TUNGGU_KOSONG_MS
     pelajaran.MAX_TUNGGU_KOSONG_MS = 3000
     page.set_content("<div id='isi'></div><script>setTimeout(() => { document.getElementById('isi').innerHTML = "
