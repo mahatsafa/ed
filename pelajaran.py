@@ -672,7 +672,10 @@ def cek_jawaban(page, sebelum, ringkasan, timeout=TIMEOUT_MS):
         screenshot_on_fail(page, "cek_tak_terverifikasi")
 
 
-def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
+MAX_TUNGGU_KOSONG_MS = 15_000  # batas tunggu konten halaman kosong muncul; lewat = berhenti (gagal tertutup)
+
+
+def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS, coba_ulang=True):
     log = setup_logger()
     instruksi = page.locator(SEL["instruksi"])
     teks = instruksi.first.inner_text().strip() if instruksi.count() else ""
@@ -730,6 +733,15 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS):
     if not dikerjakan and halaman_bacaan(page):
         log.info("Halaman bacaan (tanpa soal): cukup Next")
         return
+    if not dikerjakan and coba_ulang and not page.locator(SEL["instruksi"]).count():  # halaman kosong: konten mungkin telat dimuat
+        log.info("Halaman kosong; menunggu konten hingga %d ms.", MAX_TUNGGU_KOSONG_MS)
+        try:
+            page.wait_for_selector(SEL["instruksi"], state="attached", timeout=MAX_TUNGGU_KOSONG_MS)
+        except PWTimeout:
+            pass  # tetap kosong: jatuh ke penolakan di bawah
+        else:
+            tunggu_stabil(page)
+            return kerjakan_halaman(page, ringkasan, timeout, coba_ulang=False)  # satu kali saja
     if not dikerjakan:
         screenshot_on_fail(page, "jenis_soal_tidak_dikenal")
         raise JenisSoalTidakDikenal("Halaman ini tidak punya elemen yang dikenal bot.")

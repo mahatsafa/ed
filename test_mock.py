@@ -742,6 +742,21 @@ with sync_playwright() as pw:
                      '<ul><li id="CheckAnswer">Check</li></ul><a class="tasksBtnext" href="#">Next</a>')
     check("dikte: textarea lain (bukan prOpenEnded) tetap membuat bot berhenti",
           raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.JenisSoalTidakDikenal))
+    batas_lama = pelajaran.MAX_TUNGGU_KOSONG_MS
+    pelajaran.MAX_TUNGGU_KOSONG_MS = 3000
+    page.set_content("<div id='isi'></div><script>setTimeout(() => { document.getElementById('isi').innerHTML = "
+                     + json.dumps(dikte) + "; }, 800);</script>")
+    check("halaman kosong: konten muncul belakangan -> bot menunggu lalu mengenali dikte (LewatiManual), bukan berhenti",
+          raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.LewatiManual))
+    page.set_content("<div id='isi'></div>")
+    mulai, jenis_err = time.time(), None
+    try:
+        pelajaran.kerjakan_halaman(page, ring, 2000)
+    except pelajaran.JenisSoalTidakDikenal as err:
+        jenis_err = type(err)
+    check("halaman kosong terus -> berhenti setelah batas tunggu (bukan LewatiManual), tidak menunggu selamanya",
+          jenis_err is pelajaran.JenisSoalTidakDikenal and 2.5 < time.time() - mulai < 8)
+    pelajaran.MAX_TUNGGU_KOSONG_MS = batas_lama
     page.set_content("".join('<textarea class="prOpenEnded__qaItemText--textarea"></textarea>' for _ in range(pelajaran.MAX_TEKS_BEBAS + 1)))
     check("dikte: terlalu banyak textarea -> berhenti (batas atas)",
           raises(lambda: pelajaran.isi_teks_bebas(page, 2000), pelajaran.JenisSoalTidakDikenal))
