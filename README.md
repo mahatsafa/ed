@@ -1,104 +1,88 @@
 # engdis-bot
 
-Tugas sekolah TKJ: bot otomatisasi browser dengan Python + Playwright.
-Latihan dilakukan di `mock.html` (halaman buatan sendiri). Bot ke situs asli hanya dijalankan
-setelah guru mengizinkan.
+Bot otomatisasi browser (Python + Playwright) untuk mengerjakan latihan di platform belajar
+`ed.engdis.com`. Dibuat sebagai proyek sekolah TKJ. Dikembangkan dan diuji dulu di halaman tiruan
+(`mock*.html`), lalu dicoba di situs asli secara bertahap.
 
-## Cara menjalankan
+> **Status jujur (2026-12-03):** bot sudah berjalan di situs asli untuk beberapa jenis soal, tetapi
+> **belum bisa mengerjakan seluruh kursus sendirian**. Bot sengaja berhenti kalau ragu (gagal tertutup),
+> dan ada bagian yang harus dikerjakan manual (lihat "Batasan"). Periksa log setelah setiap jalan.
+
+## Scope: apa yang dikerjakan bot
+
+- **Menempel ke Chromium yang kamu buka sendiri** (mode attach, port debug 9222). Login dan verifikasi
+  dilakukan manusia; bot tidak mengisi password.
+- **Navigasi otomatis:** dari dashboard, buka unit, lesson, dan step pertama yang belum selesai, lalu
+  mengerjakan halaman satu per satu dan menekan Next.
+- **Jenis soal yang dikenali:** video (diputar beberapa detik), pilihan ganda, centang, dropdown,
+  cloze dan pencocokan (seret kata), klasifikasi, urutan kalimat, kartu memori, soal menulis (editor),
+  Start/rekam suara, dan Interact (dialog peran). Jawaban dipilih tanpa membaca kunci, jadi benar
+  atau salah tidak dijamin.
+- **Menangani Reminder** situs (jendela "aktivitas belum selesai"), menunggu soal yang telat dirender
+  (maks. 15 detik), dan mencatat setiap hal yang dilewati.
+- **Bukti, bukan asumsi:** tiap aksi diperiksa hasilnya; kalau gagal, bot menyimpan screenshot ke
+  `logs/` lalu berhenti.
+
+## Batasan (penting, baca sebelum memakai)
+
+| Hal | Perilaku bot |
+|---|---|
+| **Step Test / Quiz / Exam** | Tidak pernah disentuh. Kerjakan sendiri. Judul step tak terbaca dianggap Test. |
+| **Dikte (prOpenEnded)** | Dilewati dan dicatat ke `logs/lewati_manual.txt`. Mengisi dikte lewat bot (huruf "a" maupun kata acak) tidak tercatat selesai oleh situs. Step yang berisi dikte biasanya tidak bisa maju sampai dikte dikerjakan manual, jadi step itu ikut dilewati. |
+| **"Let's review"** tanpa progress bar | Dilewati dan dicatat ke `logs/lewati_manual.txt`. |
+| **Jenis soal baru / tak dikenal** | Bot berhenti dengan screenshot; tidak menebak. |
+| **Interact dan rekam suara** | Ada handler (mik virtual senyap), tetapi belum terbukti tercatat selesai di situs asli. |
+| **Kunci jawaban** | Tidak pernah menyentuh See Answer dan tidak membaca kunci. |
+| **Cloudflare / captcha / verifikasi** | Tidak ada penyamaran dan tidak ada bypass. Verifikasi selalu dilakukan manusia di browser. |
+| **Login kedaluwarsa** | Bot berhenti dan melapor; login ulang manual lalu jalankan lagi. |
+| **Batas atas** | Maks. 400 step dan 3000 halaman per jalan, maks. 20 kotak teks per halaman; lewat batas = berhenti. |
+| **Nilai** | Tidak ada jaminan nilai. Jawaban asal pilih. Pemilik akun bertanggung jawab atas hasilnya. |
+
+Gunakan hanya di **akun milikmu sendiri**, dan hanya kalau sekolah/guru mengizinkan. Selalu cek
+`logs/lewati_manual.txt` dan kerjakan sisanya sendiri.
+
+## Cara pakai (WSL / Linux)
+
+Setup sekali:
 
 ```bash
 cd ~/engdis-bot
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+```
+
+Cara paling mudah, bot membuka Chromium sendiri:
+
+```bash
+.venv/bin/python bot.py --target real --buka
+```
+
+1. Chromium terbuka (profil `~/.engdis-chrome-profil`, sesi login tersimpan, mikrofon senyap).
+2. Login dan selesaikan verifikasi **secara manual**, buka dashboard atau step yang mau dikerjakan.
+3. Tekan Enter di terminal; bot mulai mengerjakan.
+4. Baca `logs/bot.log` dan `logs/lewati_manual.txt`. Kerjakan manual yang dilewati dan semua step Test.
+
+Kalau kamu sudah membuka Chromium sendiri dengan port debug:
+
+```bash
+.venv/bin/python bot.py --target real --attach http://127.0.0.1:9222
+```
+
+Uji kering (tidak menjawab apa pun, hanya mencatat rencana):
+
+```bash
+.venv/bin/python bot.py --target real --buka --hanya-baca
+```
+
+Latihan di halaman tiruan (tanpa situs asli):
+
+```bash
 .venv/bin/python test_mock.py
 .venv/bin/python bot.py --target mock --headed
 ```
 
-## Penjelasan file (untuk presentasi)
-
-| File | Fungsinya |
-|---|---|
-| `.env` | Menyimpan username dan password. Tidak ikut GitHub karena ada di `.gitignore`. |
-| `.env.example` | Contoh isi `.env` tanpa data asli. Aman di-push. |
-| `.gitignore` | Daftar file yang tidak boleh masuk GitHub: `.env`, `logs/`, `.venv/`. |
-| `helpers.py` | Fungsi kecil yang dipakai bersama. |
-| `login.py` | Fungsi login. |
-| `tugas.py` | Satu fungsi per persyaratan tugas (video, jawaban, huruf kosong, teks, mikrofon, Start, header). |
-| `bot.py` | Alur utama: baca `.env`, buka browser, panggil login. |
-| `mock.html` | Halaman latihan yang meniru elemen tugas. |
-| `test_mock.py` | Uji otomatis untuk login. |
-| `logs/` | Hasil log (`bot.log`) dan screenshot saat gagal. |
-
-### helpers.py
-- `setup_logger()`: membuat catatan langkah ke layar dan ke `logs/bot.log`.
-- `wait_visible(page, locator, name)`: menunggu elemen muncul. Kalau tidak muncul dalam
-  10 detik, catat error, simpan screenshot, lalu error diteruskan.
-- `click(page, locator, name)`: mengklik elemen. Playwright menunggu elemen siap sendiri.
-- `screenshot_on_fail(page, name)`: menyimpan gambar layar ke `logs/`.
-
-### tugas.py
-Setiap fungsi melakukan satu aksi lalu **memeriksa hasilnya** (bukan hanya mengklik):
-- `putar_video`: klik video, pastikan video benar-benar berjalan (tidak berhenti, waktu maju).
-- `pilih_jawaban`: pilih jawaban, klik Submit, pastikan "Completed task" muncul dan reminder tidak.
-- `isi_huruf_kosong`: klik pilihan kata sampai semua kotak terisi (maksimal sebanyak jumlah kotak).
-- `isi_teks`: salin teks pertanyaan ke kolom teks, pastikan isinya sama.
-- `klik_mikrofon`: klik mikrofon, pastikan halaman mencatat klik.
-- `klik_start`: klik teks pengaktif, tunggu Start aktif, klik Start.
-- `klik_header`: klik dua tombol header.
-- `jalankan_semua`: menjalankan semuanya berurutan seperti di panduan.
-
-Kalau pemeriksaan gagal, bot mencatat error, menyimpan screenshot ke `logs/`, lalu berhenti.
-
-### Mode attach (bot menempel ke browser yang Anda buka sendiri)
-`bot.py --attach http://127.0.0.1:9222` tidak membuka browser baru dan tidak login. Bot mencari
-tab yang sudah Anda buka (verifikasi dan login dilakukan manusia), lalu mengerjakan tugas di tab itu.
-Mode ini sudah diuji di mock. Untuk situs asli **belum diuji**.
-
-### Uji kering: --hanya-baca
-`bot.py --target real --buka --hanya-baca` berpindah unit/lesson/step seperti biasa tetapi TIDAK menjawab
-apa pun. Log `RENCANA | unit | lesson | dikerjakan | dilewati (Test)` menunjukkan apa yang akan dikerjakan
-bot. Jalankan ini dulu, periksa tidak ada step bernama lain yang sebenarnya ujian, baru jalan biasa.
-Situs asli mengunci daftar lesson selama step Test aktif; bot lalu pindah ke step non-Test dulu.
-
-### Mode --buka (paling mudah di WSL)
-`bot.py --target real --buka` membuka Chromium di WSL (profil `~/.engdis-chrome-profil`, sesi login
-tersimpan), lalu menunggu. Anda login dan buka dashboard di jendela itu, tekan Enter di terminal, bot
-mengerjakan. Port 9222 sudah dipakai browser lain = dipakai ulang. Chromium tidak ditutup bot di akhir.
-
-### pelajaran.py (situs asli)
-`jalankan_pelajaran` mengerjakan satu halaman soal, klik Next, lalu mengulang:
-- Yang dikenali: video (putar), pilihan ganda (opsi pertama tiap pertanyaan `.prMCQ__qaSet`, klik label),
-  dropdown kustom `.prFITB__DDLOptionsW` (item pertama), cloze dan pencocokan (seret kata dari bank
-  berurutan), Start (tunggu aktif lalu klik). Soal selain video/Start di-submit lewat Check Answer.
-- Berhenti sebelum mengklik apa pun kalau ada soal suara (`.answersWrapper.webRtc`), isian teks
-  (textarea/contenteditable/input teks di luar panel Dictionary), atau instruksi `Type|Write|Fill|Put|
-  Record|Say|Speak|Order`. Jawaban dipilih tanpa membaca kunci (benar atau salah tidak dibaca).
-- Berhenti sendiri kalau jenis soal tidak dikenal, Next tidak mengubah halaman, atau batas 30 halaman.
-- Tidak pernah menyentuh See Answer (kunci jawaban) dan tidak membaca kunci.
-- Tombol header yang diklik: Dictionary dan Help (asumsi; ubah `HEADER_ASLI`).
-- Belum ada: isian teks dan soal suara (selector belum terekam); bot berhenti dengan screenshot.
-Diuji di `mock_real.html`, halaman tiruan dengan selector situs asli (bukan situs asli).
-
-Auto-navigasi (`jalankan_pelajaran`): mulai dari dashboard (atau area belajar), buka unit pertama
-yang belum "Completed!", lalu lesson dan step pertama yang belum selesai (status dari dropdown:
-`progressBar__progress--done/inProgress/notStarted`), kerjakan halaman + Next, ulangi sampai semua
-unit selesai. Layar intro step langsung di-Next. **Step bernama Test/Quiz/Exam tidak pernah dikerjakan
-bot** (dikerjakan pemilik akun sendiri); judul step tak terbaca dianggap Test. Berhenti kalau
-jenis soal tak dikenal atau tidak ada kemajuan. Diuji di `mock_kursus.html` (tiruan dashboard + area
-belajar); belum dijalankan di situs asli.
-
-### login.py
-- `SELECTORS`: daftar selector tiap target. Target `real` masih kosong (menunggu HTML
-  dari form login asli), jadi bot berhenti dan tidak menebak.
-- `mask(text)`: menyamarkan username di log, misalnya `54*****10`.
-- `login(...)`: buka halaman, isi username dan password, klik Masuk, lalu menunggu elemen
-  yang hanya muncul setelah login. Password tidak pernah ditulis ke log.
-
-### bot.py
-- `load_credentials()`: membaca `.env` dengan python-dotenv. Kalau kosong, bot berhenti.
-- `main()`: membaca argumen (`--target mock|real`, `--headed`), membuka Chromium, menjalankan
-  login, dan menutup browser di `finally`.
-
-## Menjalankan di Windows (mode attach, PowerShell)
-Folder: `C:\Users\<nama>\engdis-bot`. Mode attach tidak memakai `.env` dan tidak login.
+### Windows (PowerShell, mode attach)
 
 ```powershell
 # 1. Setup sekali saja
@@ -109,11 +93,11 @@ $py = "$HOME\AppData\Local\Programs\Python\Python313\python.exe"
 ```
 
 ```powershell
-# 2. Buka Chrome dengan port debug (profil terpisah, wajib untuk Chrome terbaru)
+# 2. Buka Chrome dengan port debug (profil terpisah)
 $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 $prof = "$HOME\chrome-tugas"
 & $chrome --remote-debugging-port=9222 --user-data-dir=$prof https://ed.engdis.com
-# Lalu SECARA MANUAL: centang verifikasi, login, buka halaman soal.
+# Lalu login dan buka halaman soal secara manual.
 ```
 
 ```powershell
@@ -122,16 +106,70 @@ cd $HOME\engdis-bot
 .\.venv\Scripts\python bot.py --target real --attach http://127.0.0.1:9222
 ```
 
-`ambil_html.py` hanya membaca halaman (tanpa klik) dan menyimpan strukturnya ke `logs/`,
-dipakai untuk mencocokkan selector asli. Tutup Chrome itu setelah selesai (port debug terbuka).
+Tutup Chrome itu setelah selesai (port debug terbuka selama Chrome hidup).
 
-Mode pantau: tambahkan `--pantau`. Pindah soal manual di Chrome; setiap soal baru (isi halaman
-berubah dan stabil) disimpan otomatis sebagai `<nama>01_...`, `<nama>02_...` (maksimal 40).
-Ctrl+C untuk berhenti.
+## Dipakai di luar `https://ed.engdis.com/smktelkommlg#/login`
+
+Bot tidak terikat ke satu sekolah. Selama situsnya `ed.engdis.com` dan tampilannya sama:
+
+- **Mode `--attach`** (paling aman): buka sendiri alamat sekolahmu di Chromium port 9222
+  (mis. `https://ed.engdis.com/<nama-sekolah>#/`), login manual, lalu jalankan
+  `bot.py --target real --attach http://127.0.0.1:9222`. Bot mencari tab yang alamatnya memuat
+  `ed.engdis.com`, jadi sekolah lain langsung cocok tanpa mengubah kode.
+- **Mode `--buka`** dengan alamat sekolah lain: tambahkan `--url`.
+
+  ```bash
+  .venv/bin/python bot.py --target real --buka --url "https://ed.engdis.com/nama-sekolah#/"
+  ```
+
+  `--url` hanya menerima `https://ed.engdis.com/...` (host lain ditolak).
+- **Domain lain atau platform lain: tidak didukung.** Selector (`.prMCQ__...`, `.learning__...`,
+  dan sebagainya) ditulis untuk `ed.engdis.com`. Platform lain berarti selector baru, dan kamu bisa
+  merekamnya dulu dengan `ambil_html.py --pantau` (di bawah).
+- **Beda tema/versi sekolah:** kalau bot berhenti dengan "jenis soal tidak dikenal", kirim
+  screenshot dari `logs/` atau rekam strukturnya dengan `ambil_html.py --pantau`, lalu tambah
+  handler dan uji di `mock_real.html` / `mock_kursus.html` sebelum dijalankan lagi.
+
+## Mode pantau dan rekam (untuk menambah handler baru)
+
+- `ambil_html.py`: hanya membaca halaman (tanpa klik) dan menyimpan strukturnya ke `logs/`.
+- `ambil_html.py ... --pantau`: pindah soal secara manual; tiap soal baru disimpan otomatis ke `logs/`
+  (`<nama>01_...`, maksimal 40). Ctrl+C untuk berhenti. Contoh:
+  `.venv/bin/python ambil_html.py --target real --attach http://127.0.0.1:9222 --nama les --pantau`
+- `belajar.py`: merekam aksi manual (klik, ketik) untuk dijadikan handler.
+
+## Log dan berkas
+
+| Berkas | Isi |
+|---|---|
+| `logs/bot.log` | Catatan langkah. Password tidak pernah ditulis. |
+| `logs/lewati_manual.txt` | Daftar step/halaman yang dilewati dan harus kamu kerjakan manual. |
+| `logs/*.png` | Screenshot saat bot berhenti. |
+| `.env` | (opsional, hanya mode login otomatis di mock) username/password; ada di `.gitignore`. |
+
+## Penjelasan file
+
+| File | Fungsinya |
+|---|---|
+| `bot.py` | Titik masuk: argumen, buka/tempel ke Chromium, panggil pengerjaan. |
+| `pelajaran.py` | Inti situs asli: navigasi dan semua handler soal. |
+| `tugas.py`, `login.py` | Alur tugas dan login untuk halaman tiruan (`mock.html`). |
+| `helpers.py` | Logger, klik, tunggu elemen, screenshot saat gagal. |
+| `belajar.py`, `diagnosa.py`, `ambil_html.py` | Alat rekam dan baca struktur halaman. |
+| `mock.html`, `mock_real.html`, `mock_kursus.html` | Halaman tiruan untuk uji otomatis. |
+| `test_mock.py` | Uji otomatis (satu proses). Harus lulus semua sebelum bot dijalankan di situs asli. |
+
+## Menjalankan uji
+
+```bash
+.venv/bin/python test_mock.py
+```
+
+Jalankan di foreground dan satu proses (uji Ctrl+C memakai SIGINT; kalau dijalankan dengan `&`,
+dua uji itu gagal palsu).
 
 ## Konsep singkat
-- **Selector**: alamat sebuah elemen di halaman, misalnya `#username` (elemen dengan id username).
-- **Wait**: menunggu elemen siap, bukan jeda waktu tetap (`sleep`). Locator Playwright
-  melakukannya otomatis.
-- **Event click**: kejadian saat elemen diklik. Bot memicunya lewat `locator.click()`,
-  dan halaman bereaksi seperti diklik manusia.
+
+- **Selector**: alamat sebuah elemen di halaman, misalnya `#username`.
+- **Wait**: menunggu elemen siap, bukan jeda tetap. Locator Playwright melakukannya otomatis.
+- **Gagal tertutup**: kondisi tidak jelas berarti berhenti dan melapor, bukan menebak.
