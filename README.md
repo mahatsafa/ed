@@ -40,6 +40,9 @@ Pakai hanya di akun milikmu sendiri dan kalau sekolah atau guru mengizinkan.
 
 ## Cara pakai
 
+Panduan pemasangan dan persiapan Chromium yang lebih lengkap ada di [PANDUAN.md](PANDUAN.md).
+Ringkasnya:
+
 Setup sekali (WSL/Linux):
 
 ```bash
