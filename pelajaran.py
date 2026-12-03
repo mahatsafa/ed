@@ -677,7 +677,9 @@ def cek_jawaban(page, sebelum, ringkasan, timeout=TIMEOUT_MS):
         screenshot_on_fail(page, "cek_tak_terverifikasi")
 
 
-MAX_TUNGGU_KOSONG_MS = 15_000  # batas tunggu konten halaman kosong muncul; lewat = berhenti (gagal tertutup)
+MAX_TUNGGU_KOSONG_MS = 15_000  # batas total tunggu konten telat dirender; lewat = berhenti (gagal tertutup)
+LANGKAH_TUNGGU_MS = 3_000
+PESAN_TAK_DIKENAL = "Halaman ini tidak punya elemen yang dikenal bot."
 
 
 def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS, coba_ulang=True):
@@ -738,18 +740,20 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS, coba_ulang=True):
     if not dikerjakan and halaman_bacaan(page):
         log.info("Halaman bacaan (tanpa soal): cukup Next")
         return
-    if not dikerjakan and coba_ulang and not page.locator(SEL["instruksi"]).count():  # halaman kosong: konten mungkin telat dimuat
-        log.info("Halaman kosong; menunggu konten hingga %d ms.", MAX_TUNGGU_KOSONG_MS)
-        try:
-            page.wait_for_selector(SEL["instruksi"], state="attached", timeout=MAX_TUNGGU_KOSONG_MS)
-        except PWTimeout:
-            pass  # tetap kosong: jatuh ke penolakan di bawah
-        else:
+    if not dikerjakan and coba_ulang:  # isi soal mungkin telat dirender (header sudah ada, soal belum): tunggu bertahap
+        for langkah in range(MAX_TUNGGU_KOSONG_MS // LANGKAH_TUNGGU_MS):
+            log.info("Belum ada elemen dikenal; menunggu konten (%d/%d).", langkah + 1, MAX_TUNGGU_KOSONG_MS // LANGKAH_TUNGGU_MS)
+            page.wait_for_timeout(LANGKAH_TUNGGU_MS)
             tunggu_stabil(page)
-            return kerjakan_halaman(page, ringkasan, timeout, coba_ulang=False)  # satu kali saja
+            try:
+                return kerjakan_halaman(page, ringkasan, timeout, coba_ulang=False)
+            except JenisSoalTidakDikenal as err:
+                if str(err) != PESAN_TAK_DIKENAL:
+                    raise  # alasan lain (instruksi/elemen belum didukung): berhenti seperti biasa
     if not dikerjakan:
-        screenshot_on_fail(page, "jenis_soal_tidak_dikenal")
-        raise JenisSoalTidakDikenal("Halaman ini tidak punya elemen yang dikenal bot.")
+        if coba_ulang:
+            screenshot_on_fail(page, "jenis_soal_tidak_dikenal")
+        raise JenisSoalTidakDikenal(PESAN_TAK_DIKENAL)
     log.info("Halaman dikerjakan: %s", ", ".join(dikerjakan))
     if perlu_cek:
         cek_jawaban(page, sebelum, ringkasan, timeout)

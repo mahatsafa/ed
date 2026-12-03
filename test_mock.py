@@ -750,6 +750,12 @@ with sync_playwright() as pw:
     pelajaran.kerjakan_halaman(page, ring, 2000)
     check("halaman kosong: konten muncul belakangan -> bot menunggu lalu mengisi dikte, bukan berhenti",
           page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value.split(' ').length === 3 && e.value.split(' ').every(w => %s.includes(w)))" % json.dumps(list(pelajaran.KOSAKATA))))
+    page.set_content('<div class="learning__headerIW">Complete the phrases.</div><div id="isi"></div>'
+                     '<ul><li id="CheckAnswer">Check</li></ul><a class="tasksBtnext" href="#">Next</a>'
+                     "<script>setTimeout(() => { document.getElementById('isi').innerHTML = " + json.dumps(kotak_dikte) + "; }, 800);</script>")
+    pelajaran.kerjakan_halaman(page, ring, 2000)
+    check("header instruksi sudah ada tapi soal belum dirender: bot tetap menunggu lalu mengisi",
+          page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.length === 3 && els.every(e => e.value.length > 0)"))
     page.set_content("<div id='isi'></div>")
     mulai, jenis_err = time.time(), None
     try:
