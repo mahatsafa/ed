@@ -74,6 +74,7 @@ def halaman_login(browser, user, password):
 
 user, password = load_credentials()
 LOG_DIR.mkdir(exist_ok=True)
+pelajaran.BERKAS_LEWATI = LOG_DIR / "lewati_manual_uji.txt"  # uji tidak mencemari catatan asli
 before = set(LOG_DIR.glob("*.png"))
 
 with sync_playwright() as pw:
@@ -729,7 +730,8 @@ with sync_playwright() as pw:
     check("dikte: kerjakan_halaman menolak (manual), textarea tidak disentuh, Check tidak diklik",
           raises(lambda: pelajaran.kerjakan_halaman(page, ring, 2000), pelajaran.LewatiManual)
           and page.eval_on_selector_all(".prOpenEnded__qaItemText--textarea", "els => els.every(e => e.value === '')"))
-    berkas = LOG_DIR / "lewati_manual.txt"
+    berkas = LOG_DIR / "lewati_manual_uji.txt"
+    berkas.unlink(missing_ok=True)
     sebelum = berkas.read_text(encoding="utf-8") if berkas.exists() else ""
     pelajaran.catat_lewati("uji / dikte", "uji unik %s" % id(page))
     check("dikte: catat_lewati menulis satu baris ke lewati_manual.txt, panggilan kedua tidak menggandakan",

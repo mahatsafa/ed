@@ -139,6 +139,7 @@ class LewatiManual(JenisSoalTidakDikenal):
 
 BATAS_LEWATI_BYTE = 1_000_000  # batas atas logs/lewati_manual.txt; penuh = tidak menulis lagi (peringatan saja)
 _sudah_dicatat = set()
+BERKAS_LEWATI = LOG_DIR / "lewati_manual.txt"  # uji menggantinya ke berkas sementara
 
 
 def catat_lewati(konteks, alasan):
@@ -150,7 +151,7 @@ def catat_lewati(konteks, alasan):
         return
     _sudah_dicatat.add(baris[20:])
     LOG_DIR.mkdir(exist_ok=True)
-    berkas = LOG_DIR / "lewati_manual.txt"
+    berkas = BERKAS_LEWATI
     if berkas.exists() and berkas.stat().st_size > BATAS_LEWATI_BYTE:
         log.warning("lewati_manual.txt melewati batas ukuran; baris tidak ditulis.")
         return
