@@ -14,6 +14,7 @@ import time
 import urllib.request
 import wave
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
@@ -29,7 +30,20 @@ URLS = {
     "real": "https://ed.engdis.com/smktelkommlg#/",
 }
 CIRI_HALAMAN = {"mock": "mock.html", "real": "ed.engdis.com"}  # untuk mencari tab di mode attach
+HOST_SITUS = "ed.engdis.com"
+MAKS_PANJANG_URL = 200
 PORT_CDP = 9222
+
+
+def url_sekolah(url):
+    """Validasi alamat sekolah untuk --url: hanya https://ed.engdis.com/..., tanpa user:password, maks 200 karakter.
+    Kondisi tak jelas = ditolak (ValueError)."""
+    if not isinstance(url, str) or not url or len(url) > MAKS_PANJANG_URL or any(c.isspace() for c in url):
+        raise ValueError("Alamat --url kosong, terlalu panjang, atau memuat spasi.")
+    bagian = urlsplit(url)
+    if bagian.scheme != "https" or bagian.hostname != HOST_SITUS or bagian.username or bagian.password or bagian.port:
+        raise ValueError(f"--url hanya menerima https://{HOST_SITUS}/... (tanpa user, password, atau port).")
+    return url
 PROFIL_CHROME = Path.home() / ".engdis-chrome-profil"  # di luar repo; sesi login tersimpan di sini
 CHROME_CADANGAN = ("/usr/bin/google-chrome", "/usr/bin/chromium-browser")  # kalau Chromium Playwright tak ada
 MAKS_TUNGGU_CHROME = 80  # x 0,25 detik = 20 detik menunggu port debug siap
@@ -157,11 +171,21 @@ def main():
                         help="tempel ke browser yang sudah terbuka, mis. http://127.0.0.1:9222")
     parser.add_argument("--buka", action="store_true",
                         help="buka Chromium di WSL sendiri, tunggu Anda login, lalu kerjakan (memakai --attach otomatis)")
+    parser.add_argument("--url", metavar="ALAMAT",
+                        help="alamat sekolah lain di ed.engdis.com untuk --buka, mis. https://ed.engdis.com/nama-sekolah#/")
     parser.add_argument("--hanya-baca", action="store_true",
                         help="uji kering: berpindah unit/lesson/step dan catat rencana, tanpa menjawab apa pun")
     args = parser.parse_args()
     if args.hanya_baca and args.target != "real":
         parser.error("--hanya-baca hanya untuk --target real.")
+    alamat = URLS[args.target]
+    if args.url:
+        if args.target != "real":
+            parser.error("--url hanya untuk --target real.")
+        try:
+            alamat = url_sekolah(args.url)
+        except ValueError as err:
+            parser.error(str(err))
     if args.buka:
         if args.attach:
             parser.error("--buka dan --attach tidak boleh dipakai bersamaan.")
@@ -172,7 +196,7 @@ def main():
 
     with sync_playwright() as pw:
         if args.buka:
-            buka_chrome(pw, URLS[args.target])
+            buka_chrome(pw, alamat)
             input("Login dan selesaikan verifikasi di jendela Chromium, buka dashboard, lalu tekan Enter di sini... ")
         if args.attach:
             # Anda sudah login sendiri; bot hanya mengerjakan tugas di tab itu.
@@ -184,7 +208,7 @@ def main():
             browser = pw.chromium.launch(headless=not args.headed)
             page = browser.new_page()
             try:
-                login(page, args.target, URLS[args.target], user, password)
+                login(page, args.target, alamat, user, password)
                 jalankan(page, args.target, args.hanya_baca)
             finally:
                 browser.close()

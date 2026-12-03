@@ -5,7 +5,6 @@ Aturan keselamatan:
 - Berhenti di batas halaman (maks) dan saat Next tidak mengubah halaman.
 - Tidak pernah menyentuh "See Answer" (kunci jawaban); jawaban dipilih tanpa membaca kunci.
 """
-import random
 import re
 from datetime import datetime
 
@@ -85,14 +84,7 @@ JS_ISIAN_TEKS = """() => [...document.querySelectorAll('textarea, [contenteditab
     .some(e => !e.closest('#DictionaryPanelContainer') && !e.matches('.prOpenEnded__qaItemText--textarea')
                && e.offsetParent !== null)"""
 TEKS_BEBAS = ".prOpenEnded__qaItemText--textarea"  # soal dikte/isian bebas: satu textarea per kalimat
-KOSAKATA = ("apple", "river", "window", "happy", "morning", "garden", "friend", "book", "music", "water", "table",
-            "green", "city", "family", "school", "summer", "coffee", "bridge", "smile", "cloud", "travel", "story",
-            "market", "yellow", "mountain", "kitchen", "letter", "dream", "bicycle", "ocean")  # jawaban salah tidak masalah (keputusan pemilik akun)
-
-
-def isian_acak(n=3):
-    """n kata Inggris acak (tanpa pengulangan) sebagai satu isian; bukan kripto, hanya pengisi jawaban."""
-    return " ".join(random.sample(KOSAKATA, n))
+ISIAN_TEKS = "a"  # jawaban salah tidak masalah (keputusan pemilik akun); yang perlu: soal tercatat dikerjakan
 MAX_TEKS_BEBAS = 20  # batas textarea per halaman; lebih dari ini = bentuk halaman tak terduga, berhenti
 SPEAKER_DIKTE = ".prOpenEnded__qaItemPlayerW .speakerPlayBtn"  # ikon speaker tiap kalimat dikte
 JS_SPEAKER_JALAN = "() => !!document.querySelector('ed-speaker-player[ng-reflect-is-playing=\"true\"]')"
@@ -139,6 +131,10 @@ TEKS_HALAMAN = "() => document.body.innerText.replace(/\\d/g, '')"  # angka dibu
 
 class JenisSoalTidakDikenal(RuntimeError):
     """Halaman soal tidak punya elemen yang dikenal bot."""
+
+
+class LewatiManual(JenisSoalTidakDikenal):
+    """Halaman yang memang dikerjakan manual (mis. dikte): bot mencatatnya lalu lanjut Next, tidak berhenti."""
 
 
 BATAS_LEWATI_BYTE = 1_000_000  # batas atas logs/lewati_manual.txt; penuh = tidak menulis lagi (peringatan saja)
@@ -535,10 +531,9 @@ def isi_teks_bebas(page, timeout=TIMEOUT_MS):
     putar_speaker_dikte(page, timeout)
     for i in range(n):
         setup_logger().info("Isi teks: kotak_%d", i + 1)
-        isian = isian_acak()
-        kotak.nth(i).fill(isian, timeout=timeout)
+        kotak.nth(i).fill(ISIAN_TEKS, timeout=timeout)
         kotak.nth(i).blur()  # memicu 'change' seperti pengguna yang berpindah kotak
-        periksa(page, f"teks_{i + 1}_terisi", lambda k=kotak.nth(i): expect(k).to_have_value(isian, timeout=timeout))
+        periksa(page, f"teks_{i + 1}_terisi", lambda k=kotak.nth(i): expect(k).to_have_value(ISIAN_TEKS, timeout=timeout))
     return True
 
 
@@ -692,6 +687,9 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS, coba_ulang=True):
             and not page.locator(SEL["urutan_zona"]).count()):  # urutan kalimat ("Put ...") sudah punya handler; dropdown kustom sudah punya handler ("Fill in the blanks" + dropdown)  # instruksi (mis. "Type ...") yang belum bisa dikerjakan bot
         screenshot_on_fail(page, "instruksi_belum_didukung")
         raise JenisSoalTidakDikenal(f"Instruksi soal belum didukung: {teks[:60]!r}")
+    if page.locator(f"{TEKS_BEBAS}:visible").count():  # dikte: 0 dari 10 tercatat (run 2026-11-28 dan ke-4), jadi manual
+        screenshot_on_fail(page, "dikte_manual")
+        raise LewatiManual("Dikte (prOpenEnded) tidak tercatat selesai oleh situs bila diisi bot; kerjakan manual.")
     belum = elemen_belum_didukung(page)  # sebelum mengklik apa pun
     if belum:
         screenshot_on_fail(page, "elemen_belum_didukung")
@@ -708,9 +706,6 @@ def kerjakan_halaman(page, ringkasan, timeout=TIMEOUT_MS, coba_ulang=True):
         perlu_cek = True
     if isi_dropdown(page, timeout):
         dikerjakan.append("dropdown")
-        perlu_cek = True
-    if isi_teks_bebas(page, timeout):  # dikte: kata Inggris acak (keputusan pemilik akun 2026-12-03)
-        dikerjakan.append("isian teks")
         perlu_cek = True
     if isi_tulisan(page, timeout):
         dikerjakan.append("tulisan")  # Done tidak butuh Check Answer
@@ -958,6 +953,9 @@ def kerjakan_berurutan(page, ringkasan, maks, timeout=TIMEOUT_MS, tanya=None):
         else:
             try:
                 kerjakan_halaman(page, ringkasan, timeout)
+            except LewatiManual as err:
+                catat_lewati(f"{judul(page, 'lessons')} / {judul(page, 'steps')} / halaman {ringkasan['halaman']}", str(err))
+                ringkasan["lewati_manual"] = ringkasan.get("lewati_manual", 0) + 1
             except JenisSoalTidakDikenal as err:
                 if tanya is None:
                     raise
@@ -1291,8 +1289,10 @@ def jalankan_pelajaran(page, timeout=TIMEOUT_MS, maks_halaman=MAX_TOTAL_HALAMAN,
                 catat_rencana(page, unit, target[0], rencana, timeout)
                 dilewati.add(target[0])  # lanjut ke lesson berikutnya tanpa menjawab apa pun
                 continue
-            if kerjakan_berurutan(page, ringkasan, maks_halaman - ringkasan["halaman"], timeout, tanya) == "lewat":
-                lewat_step.add((target[0], target[2]))
+            lewati_awal = ringkasan.get("lewati_manual", 0)
+            hasil = kerjakan_berurutan(page, ringkasan, maks_halaman - ringkasan["halaman"], timeout, tanya)
+            if hasil == "lewat" or (ringkasan.get("lewati_manual", 0) > lewati_awal and hasil == "habis"):
+                lewat_step.add((target[0], target[2]))  # step butuh pekerjaan manual (mis. dikte) dan tak bisa maju: lanjut ke step lain
                 ringkasan["step_dilewati"] = ringkasan.get("step_dilewati", 0) + 1
         if langkah > MAX_STEP or ringkasan["halaman"] >= maks_halaman:
             return ringkasan

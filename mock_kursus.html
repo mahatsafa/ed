@@ -179,6 +179,9 @@ function gambar() {
   if (cur.t === -1) {
     $("#petunjuk").textContent = "";
     $("#area").innerHTML = `<h1>${lessons[cur.l].steps[cur.s].nama}</h1><p>Intro step.</p>`;
+  } else if (skenario === "dikte" && cur.l === 0 && cur.s === 1 && cur.t === 0) {  // dikte: tak bisa diselesaikan bot, Next terblokir
+    $("#petunjuk").textContent = "Type the sentences that you hear in the dictation.";
+    $("#area").innerHTML = '<div class="prOpenEnded__qaSet"><textarea class="prOpenEnded__qaItemText prOpenEnded__qaItemText--textarea"></textarea></div>';
   } else {
     $("#petunjuk").textContent = "Choose the correct answer.";
     $("#area").innerHTML = '<div class="prMCQ__qaSet">' + [1, 2, 3].map((n) =>
@@ -205,6 +208,8 @@ $("#CheckAnswer").addEventListener("click", () => {
 });
 // Setelah Next, halaman dikosongkan dulu lalu dirender 300 ms kemudian (seperti Angular di situs asli).
 $(".tasksBtnext").addEventListener("click", () => {
+  const cur = halaman[p];
+  if (skenario === "dikte" && cur.l === 0 && cur.s === 1 && cur.t === 0) return;  // seperti situs asli: Next tak jalan sebelum dikte selesai
   if (p < halaman.length - 1) { p += 1; $("#area").innerHTML = ""; setTimeout(gambar, 300); }
 });
 
