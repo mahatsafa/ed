@@ -129,6 +129,12 @@ Bot lalu melanjutkan dari step yang belum selesai.
 sh jalan.sh
 ```
 
+Dari folder mana pun di WSL, setelah menambah `alias edbot="sh ~/engdis-bot/jalan.sh"` ke `~/.zshrc`:
+
+```bash
+edbot
+```
+
 Isinya sama dengan `--buka`, log tersimpan di `logs/jalan_real.txt`.
 
 ### Uji kering (tidak menjawab apa pun)
